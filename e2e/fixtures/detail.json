@@ -1,0 +1,55 @@
+{
+  "1001": {
+    "description": "Просторные апартаменты в Ката: балкон, кухня, тихий двор.\nРядом пляж и кафе.",
+    "land_area": null,
+    "floor_number": 4,
+    "total_floors": 8,
+    "furnishing": "fully_furnished",
+    "construction_year": 2020,
+    "project": "Ката Резиденс",
+    "min_lease_months": 3,
+    "pet_policy": "cats_allowed",
+    "availability_status": "available_now",
+    "availability_date": null,
+    "deposit_amount": 75000,
+    "deposit_currency": "RUB",
+    "address": "Kata, Phuket",
+    "latitude": 7.82,
+    "longitude": 98.33,
+    "amenities": ["Бассейн", "Фитнес-зал", "Парковка"],
+    "views": ["Вид на сад"],
+    "project_amenities": ["Охрана 24/7"],
+    "nearby": [
+      {
+        "name": "Пляж Ката",
+        "distance_m": 500,
+        "travel_minutes": 6,
+        "travel_mode": "walk",
+        "latitude": 7.82,
+        "longitude": 98.33
+      }
+    ]
+  },
+  "1002": {
+    "description": null,
+    "land_area": 120.5,
+    "floor_number": null,
+    "total_floors": null,
+    "furnishing": null,
+    "construction_year": null,
+    "project": null,
+    "min_lease_months": null,
+    "pet_policy": "unknown",
+    "availability_status": "check_availability",
+    "availability_date": null,
+    "deposit_amount": null,
+    "deposit_currency": null,
+    "address": null,
+    "latitude": 7.9,
+    "longitude": 98.35,
+    "amenities": [],
+    "views": [],
+    "project_amenities": [],
+    "nearby": []
+  }
+}

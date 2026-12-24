@@ -1,0 +1,567 @@
+[
+  {
+    "unit_id": 1001,
+    "title": "Апартаменты «ThaiNest 1001» в районе Ката",
+    "description_excerpt": "Светлая квартира рядом с морем, всё необходимое для жизни.",
+    "property_type": "apartment",
+    "property_type_label": "Апартаменты",
+    "price": 75000,
+    "currency": "RUB",
+    "district_id": 1,
+    "district": "Ката",
+    "subdistrict_id": 5,
+    "subdistrict": "Ката",
+    "bedrooms": 1,
+    "bathrooms": 1,
+    "floor_area": 35,
+    "photo_count": 8,
+    "photos": [
+      {
+        "idx": 0,
+        "path": "/srv/fazwaz/images/1001/0.webp"
+      },
+      {
+        "idx": 1,
+        "path": "/srv/fazwaz/images/1001/1.webp"
+      },
+      {
+        "idx": 2,
+        "path": "/srv/fazwaz/images/1001/2.webp"
+      },
+      {
+        "idx": 3,
+        "path": "/srv/fazwaz/images/1001/3.webp"
+      },
+      {
+        "idx": 4,
+        "path": "/srv/fazwaz/images/1001/4.webp"
+      }
+    ]
+  },
+  {
+    "unit_id": 1002,
+    "title": "Кондо «ThaiNest 1002» в районе Сурин",
+    "description_excerpt": "Светлая квартира рядом с морем, всё необходимое для жизни.",
+    "property_type": "condo",
+    "property_type_label": "Кондо",
+    "price": 95000,
+    "currency": "RUB",
+    "district_id": 2,
+    "district": "Чернгтале",
+    "subdistrict_id": 17,
+    "subdistrict": "Сурин",
+    "bedrooms": 2,
+    "bathrooms": 1,
+    "floor_area": 40,
+    "photo_count": 8,
+    "photos": [
+      {
+        "idx": 0,
+        "path": "/srv/fazwaz/images/1002/0.webp"
+      },
+      {
+        "idx": 1,
+        "path": "/srv/fazwaz/images/1002/1.webp"
+      },
+      {
+        "idx": 2,
+        "path": "/srv/fazwaz/images/1002/2.webp"
+      },
+      {
+        "idx": 3,
+        "path": "/srv/fazwaz/images/1002/3.webp"
+      },
+      {
+        "idx": 4,
+        "path": "/srv/fazwaz/images/1002/4.webp"
+      }
+    ]
+  },
+  {
+    "unit_id": 1003,
+    "title": "Вилла «ThaiNest 1003» в районе Карон",
+    "description_excerpt": "Светлая квартира рядом с морем, всё необходимое для жизни.",
+    "property_type": "villa",
+    "property_type_label": "Вилла",
+    "price": 120000,
+    "currency": "RUB",
+    "district_id": 1,
+    "district": "Ката",
+    "subdistrict_id": 5,
+    "subdistrict": "Карон",
+    "bedrooms": 3,
+    "bathrooms": 1,
+    "floor_area": 45,
+    "photo_count": 8,
+    "photos": [
+      {
+        "idx": 0,
+        "path": "/srv/fazwaz/images/1003/0.webp"
+      },
+      {
+        "idx": 1,
+        "path": "/srv/fazwaz/images/1003/1.webp"
+      },
+      {
+        "idx": 2,
+        "path": "/srv/fazwaz/images/1003/2.webp"
+      },
+      {
+        "idx": 3,
+        "path": "/srv/fazwaz/images/1003/3.webp"
+      },
+      {
+        "idx": 4,
+        "path": "/srv/fazwaz/images/1003/4.webp"
+      }
+    ]
+  },
+  {
+    "unit_id": 1004,
+    "title": "Дом «ThaiNest 1004» в районе Банг Тао",
+    "description_excerpt": "Светлая квартира рядом с морем, всё необходимое для жизни.",
+    "property_type": "house",
+    "property_type_label": "Дом",
+    "price": 85000,
+    "currency": "RUB",
+    "district_id": 2,
+    "district": "Чернгтале",
+    "subdistrict_id": 17,
+    "subdistrict": "Банг Тао",
+    "bedrooms": 4,
+    "bathrooms": 1,
+    "floor_area": 50,
+    "photo_count": 8,
+    "photos": [
+      {
+        "idx": 0,
+        "path": "/srv/fazwaz/images/1004/0.webp"
+      },
+      {
+        "idx": 1,
+        "path": "/srv/fazwaz/images/1004/1.webp"
+      },
+      {
+        "idx": 2,
+        "path": "/srv/fazwaz/images/1004/2.webp"
+      },
+      {
+        "idx": 3,
+        "path": "/srv/fazwaz/images/1004/3.webp"
+      },
+      {
+        "idx": 4,
+        "path": "/srv/fazwaz/images/1004/4.webp"
+      }
+    ]
+  },
+  {
+    "unit_id": 1005,
+    "title": "Таунхаус «ThaiNest 1005» в районе Ката",
+    "description_excerpt": "Светлая квартира рядом с морем, всё необходимое для жизни.",
+    "property_type": "townhouse",
+    "property_type_label": "Таунхаус",
+    "price": 150000,
+    "currency": "RUB",
+    "district_id": 1,
+    "district": "Ката",
+    "subdistrict_id": 5,
+    "subdistrict": "Ката",
+    "bedrooms": 0,
+    "bathrooms": 1,
+    "floor_area": 55,
+    "photo_count": 8,
+    "photos": [
+      {
+        "idx": 0,
+        "path": "/srv/fazwaz/images/1005/0.webp"
+      },
+      {
+        "idx": 1,
+        "path": "/srv/fazwaz/images/1005/1.webp"
+      },
+      {
+        "idx": 2,
+        "path": "/srv/fazwaz/images/1005/2.webp"
+      },
+      {
+        "idx": 3,
+        "path": "/srv/fazwaz/images/1005/3.webp"
+      },
+      {
+        "idx": 4,
+        "path": "/srv/fazwaz/images/1005/4.webp"
+      }
+    ]
+  },
+  {
+    "unit_id": 1006,
+    "title": "Пентхаус «ThaiNest 1006» в районе Сурин",
+    "description_excerpt": "Светлая квартира рядом с морем, всё необходимое для жизни.",
+    "property_type": "penthouse",
+    "property_type_label": "Пентхаус",
+    "price": 65000,
+    "currency": "RUB",
+    "district_id": 2,
+    "district": "Чернгтале",
+    "subdistrict_id": 17,
+    "subdistrict": "Сурин",
+    "bedrooms": 2,
+    "bathrooms": 1,
+    "floor_area": 60,
+    "photo_count": 8,
+    "photos": [
+      {
+        "idx": 0,
+        "path": "/srv/fazwaz/images/1006/0.webp"
+      },
+      {
+        "idx": 1,
+        "path": "/srv/fazwaz/images/1006/1.webp"
+      },
+      {
+        "idx": 2,
+        "path": "/srv/fazwaz/images/1006/2.webp"
+      },
+      {
+        "idx": 3,
+        "path": "/srv/fazwaz/images/1006/3.webp"
+      },
+      {
+        "idx": 4,
+        "path": "/srv/fazwaz/images/1006/4.webp"
+      }
+    ]
+  },
+  {
+    "unit_id": 1007,
+    "title": "Апартаменты «ThaiNest 1007» в районе Карон",
+    "description_excerpt": "Светлая квартира рядом с морем, всё необходимое для жизни.",
+    "property_type": "apartment",
+    "property_type_label": "Апартаменты",
+    "price": 180000,
+    "currency": "RUB",
+    "district_id": 1,
+    "district": "Ката",
+    "subdistrict_id": 5,
+    "subdistrict": "Карон",
+    "bedrooms": 3,
+    "bathrooms": 1,
+    "floor_area": 65,
+    "photo_count": 8,
+    "photos": [
+      {
+        "idx": 0,
+        "path": "/srv/fazwaz/images/1007/0.webp"
+      },
+      {
+        "idx": 1,
+        "path": "/srv/fazwaz/images/1007/1.webp"
+      },
+      {
+        "idx": 2,
+        "path": "/srv/fazwaz/images/1007/2.webp"
+      },
+      {
+        "idx": 3,
+        "path": "/srv/fazwaz/images/1007/3.webp"
+      },
+      {
+        "idx": 4,
+        "path": "/srv/fazwaz/images/1007/4.webp"
+      }
+    ]
+  },
+  {
+    "unit_id": 1008,
+    "title": "Кондо «ThaiNest 1008» в районе Банг Тао",
+    "description_excerpt": "Светлая квартира рядом с морем, всё необходимое для жизни.",
+    "property_type": "condo",
+    "property_type_label": "Кондо",
+    "price": 55000,
+    "currency": "RUB",
+    "district_id": 2,
+    "district": "Чернгтале",
+    "subdistrict_id": 17,
+    "subdistrict": "Банг Тао",
+    "bedrooms": 1,
+    "bathrooms": 1,
+    "floor_area": 70,
+    "photo_count": 8,
+    "photos": [
+      {
+        "idx": 0,
+        "path": "/srv/fazwaz/images/1008/0.webp"
+      },
+      {
+        "idx": 1,
+        "path": "/srv/fazwaz/images/1008/1.webp"
+      },
+      {
+        "idx": 2,
+        "path": "/srv/fazwaz/images/1008/2.webp"
+      },
+      {
+        "idx": 3,
+        "path": "/srv/fazwaz/images/1008/3.webp"
+      },
+      {
+        "idx": 4,
+        "path": "/srv/fazwaz/images/1008/4.webp"
+      }
+    ]
+  },
+  {
+    "unit_id": 1009,
+    "title": "Вилла «ThaiNest 1009» в районе Ката",
+    "description_excerpt": "Светлая квартира рядом с морем, всё необходимое для жизни.",
+    "property_type": "villa",
+    "property_type_label": "Вилла",
+    "price": 110000,
+    "currency": "RUB",
+    "district_id": 1,
+    "district": "Ката",
+    "subdistrict_id": 5,
+    "subdistrict": "Ката",
+    "bedrooms": 4,
+    "bathrooms": 1,
+    "floor_area": 75,
+    "photo_count": 8,
+    "photos": [
+      {
+        "idx": 0,
+        "path": "/srv/fazwaz/images/1009/0.webp"
+      },
+      {
+        "idx": 1,
+        "path": "/srv/fazwaz/images/1009/1.webp"
+      },
+      {
+        "idx": 2,
+        "path": "/srv/fazwaz/images/1009/2.webp"
+      },
+      {
+        "idx": 3,
+        "path": "/srv/fazwaz/images/1009/3.webp"
+      },
+      {
+        "idx": 4,
+        "path": "/srv/fazwaz/images/1009/4.webp"
+      }
+    ]
+  },
+  {
+    "unit_id": 1010,
+    "title": "Дом «ThaiNest 1010» в районе Сурин",
+    "description_excerpt": "Светлая квартира рядом с морем, всё необходимое для жизни.",
+    "property_type": "house",
+    "property_type_label": "Дом",
+    "price": 140000,
+    "currency": "RUB",
+    "district_id": 2,
+    "district": "Чернгтале",
+    "subdistrict_id": 17,
+    "subdistrict": "Сурин",
+    "bedrooms": 2,
+    "bathrooms": 1,
+    "floor_area": 80,
+    "photo_count": 8,
+    "photos": [
+      {
+        "idx": 0,
+        "path": "/srv/fazwaz/images/1010/0.webp"
+      },
+      {
+        "idx": 1,
+        "path": "/srv/fazwaz/images/1010/1.webp"
+      },
+      {
+        "idx": 2,
+        "path": "/srv/fazwaz/images/1010/2.webp"
+      },
+      {
+        "idx": 3,
+        "path": "/srv/fazwaz/images/1010/3.webp"
+      },
+      {
+        "idx": 4,
+        "path": "/srv/fazwaz/images/1010/4.webp"
+      }
+    ]
+  },
+  {
+    "unit_id": 1011,
+    "title": "Таунхаус «ThaiNest 1011» в районе Карон",
+    "description_excerpt": "Светлая квартира рядом с морем, всё необходимое для жизни.",
+    "property_type": "townhouse",
+    "property_type_label": "Таунхаус",
+    "price": 70000,
+    "currency": "RUB",
+    "district_id": 1,
+    "district": "Ката",
+    "subdistrict_id": 5,
+    "subdistrict": "Карон",
+    "bedrooms": 1,
+    "bathrooms": 1,
+    "floor_area": 85,
+    "photo_count": 8,
+    "photos": [
+      {
+        "idx": 0,
+        "path": "/srv/fazwaz/images/1011/0.webp"
+      },
+      {
+        "idx": 1,
+        "path": "/srv/fazwaz/images/1011/1.webp"
+      },
+      {
+        "idx": 2,
+        "path": "/srv/fazwaz/images/1011/2.webp"
+      },
+      {
+        "idx": 3,
+        "path": "/srv/fazwaz/images/1011/3.webp"
+      },
+      {
+        "idx": 4,
+        "path": "/srv/fazwaz/images/1011/4.webp"
+      }
+    ]
+  },
+  {
+    "unit_id": 1012,
+    "title": "Пентхаус «ThaiNest 1012» в районе Банг Тао",
+    "description_excerpt": "Светлая квартира рядом с морем, всё необходимое для жизни.",
+    "property_type": "penthouse",
+    "property_type_label": "Пентхаус",
+    "price": 160000,
+    "currency": "RUB",
+    "district_id": 2,
+    "district": "Чернгтале",
+    "subdistrict_id": 17,
+    "subdistrict": "Банг Тао",
+    "bedrooms": 3,
+    "bathrooms": 1,
+    "floor_area": 90,
+    "photo_count": 8,
+    "photos": [
+      {
+        "idx": 0,
+        "path": "/srv/fazwaz/images/1012/0.webp"
+      },
+      {
+        "idx": 1,
+        "path": "/srv/fazwaz/images/1012/1.webp"
+      },
+      {
+        "idx": 2,
+        "path": "/srv/fazwaz/images/1012/2.webp"
+      },
+      {
+        "idx": 3,
+        "path": "/srv/fazwaz/images/1012/3.webp"
+      },
+      {
+        "idx": 4,
+        "path": "/srv/fazwaz/images/1012/4.webp"
+      }
+    ]
+  },
+  {
+    "unit_id": 2001,
+    "title": "Дом с 5 спальнями в Патонге",
+    "description_excerpt": "Просторный дом для большой компании.",
+    "property_type": "villa",
+    "property_type_label": "Вилла",
+    "price": 150000,
+    "currency": "RUB",
+    "district_id": 3,
+    "district": "Патонг",
+    "subdistrict_id": 3,
+    "subdistrict": "Патонг",
+    "bedrooms": 5,
+    "bathrooms": 4,
+    "floor_area": 220,
+    "photo_count": 4,
+    "photos": [
+      {
+        "idx": 0,
+        "path": "/srv/fazwaz/images/2001/0.webp"
+      },
+      {
+        "idx": 1,
+        "path": "/srv/fazwaz/images/2001/1.webp"
+      },
+      {
+        "idx": 2,
+        "path": "/srv/fazwaz/images/2001/2.webp"
+      },
+      {
+        "idx": 3,
+        "path": "/srv/fazwaz/images/2001/3.webp"
+      }
+    ]
+  },
+  {
+    "unit_id": 2002,
+    "title": "Кондо у пляжа Патонг",
+    "description_excerpt": "Уютное кондо в центре Патонга.",
+    "property_type": "condo",
+    "property_type_label": "Кондо",
+    "price": 85000,
+    "currency": "RUB",
+    "district_id": 3,
+    "district": "Патонг",
+    "subdistrict_id": 3,
+    "subdistrict": "Патонг",
+    "bedrooms": 1,
+    "bathrooms": 1,
+    "floor_area": 38,
+    "photo_count": 3,
+    "photos": [
+      {
+        "idx": 0,
+        "path": "/srv/fazwaz/images/2002/0.webp"
+      },
+      {
+        "idx": 1,
+        "path": "/srv/fazwaz/images/2002/1.webp"
+      },
+      {
+        "idx": 2,
+        "path": "/srv/fazwaz/images/2002/2.webp"
+      }
+    ]
+  },
+  {
+    "unit_id": 2003,
+    "title": "Апартаменты в Патонге",
+    "description_excerpt": "Апартаменты рядом с набережной.",
+    "property_type": "apartment",
+    "property_type_label": "Апартаменты",
+    "price": 90000,
+    "currency": "RUB",
+    "district_id": 3,
+    "district": "Патонг",
+    "subdistrict_id": 3,
+    "subdistrict": "Патонг",
+    "bedrooms": 2,
+    "bathrooms": 2,
+    "floor_area": 55,
+    "photo_count": 3,
+    "photos": [
+      {
+        "idx": 0,
+        "path": "/srv/fazwaz/images/2003/0.webp"
+      },
+      {
+        "idx": 1,
+        "path": "/srv/fazwaz/images/2003/1.webp"
+      },
+      {
+        "idx": 2,
+        "path": "/srv/fazwaz/images/2003/2.webp"
+      }
+    ]
+  }
+]

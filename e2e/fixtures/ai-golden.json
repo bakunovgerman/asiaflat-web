@@ -1,0 +1,16 @@
+{
+  "phrase": "Нужны апартаменты на Пхукете с 5го января по 4 февраля 🙏🏽 Нас двое. Районы Сурин/банг тао/ката/карон. Патонг тоже можно рассмотреть, но в крайнем случае. Но бюджет у нас до 200.000 в рублях, если реальное еще найти что-то нормальное в эти даты) главное без живност",
+  "today": "2026-12-24",
+  "modelResponse": {
+    "property_types": ["apartment", "condo"],
+    "areas_primary": ["surin", "bangtao", "kata", "karon"],
+    "areas_fallback": ["patong"],
+    "price_max": 200000,
+    "currency": "RUB",
+    "check_in": "2027-01-05",
+    "check_out": "2027-02-04",
+    "unsupported_conditions": []
+  },
+  "expectedUrl": "/catalog?area=surin&area=bangtao&area=kata&area=karon&property_type=apartment&property_type=condo&price_max=200000&check_in=2027-01-05&check_out=2027-02-04&fallback=patong",
+  "expectedListingsQuery": "subdistrict_id=17&subdistrict_id=5&property_type=apartment&property_type=condo&price_max=200000&page=1&page_size=20&sort=price_asc"
+}

@@ -1,0 +1,547 @@
+openapi: 3.1.0
+info:
+  title: Phuket rental catalog API
+  version: 1.0.0
+  description: >-
+    API для Telegram-бота на том же VPS. Все цены в RUB, фото — локальные абсолютные пути.
+    Каталог доступен только для чтения. JSON body ограничен 16 КиБ. Неизвестные,
+    пустые и повторяющиеся query-параметры отклоняются, кроме повторов bedrooms и property_type. Неизвестный маршрут даёт 404,
+    неподдерживаемый метод — 405 с Allow; ошибки имеют общий JSON формат.
+servers:
+  - url: http://127.0.0.1:8080
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Доступность сервиса и баз
+      responses:
+        '200':
+          description: Сервис готов
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: {type: string, const: ok}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/listings:
+    get:
+      operationId: listListings
+      summary: Список карточек и общее количество
+      parameters:
+        - {$ref: '#/components/parameters/DistrictID'}
+        - {$ref: '#/components/parameters/SubdistrictID'}
+        - {$ref: '#/components/parameters/PropertyType'}
+        - {$ref: '#/components/parameters/PriceMin'}
+        - {$ref: '#/components/parameters/PriceMax'}
+        - {$ref: '#/components/parameters/Bedrooms'}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 1000000, default: 1}
+        - name: page_size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+        - name: sort
+          in: query
+          description: При одинаковой цене используется unit_id для устойчивого порядка.
+          schema: {type: string, enum: [price_asc, price_desc], default: price_asc}
+      responses:
+        '200':
+          description: Страница объявлений; пустая выборка возвращает items=[] и total=0
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, page, page_size]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/Card'}
+                  total: {type: integer, format: int64, minimum: 0}
+                  page: {type: integer}
+                  page_size: {type: integer}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /api/v1/listings/{unit_id}:
+    get:
+      operationId: getListing
+      summary: Подробности и полный список фотографий
+      parameters:
+        - name: unit_id
+          in: path
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+      responses:
+        '200':
+          description: Объявление
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Detail'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /api/v1/filters:
+    get:
+      operationId: getFilters
+      summary: Доступные значения и счётчики текущей выборки
+      description: Все переданные фильтры применяются ко всем измерениям, включая само выбранное измерение. Нулевые варианты не возвращаются.
+      parameters:
+        - {$ref: '#/components/parameters/DistrictID'}
+        - {$ref: '#/components/parameters/SubdistrictID'}
+        - {$ref: '#/components/parameters/PropertyType'}
+        - {$ref: '#/components/parameters/PriceMin'}
+        - {$ref: '#/components/parameters/PriceMax'}
+        - {$ref: '#/components/parameters/Bedrooms'}
+      responses:
+        '200':
+          description: Варианты фильтров
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [districts, subdistricts, property_types, bedrooms]
+                properties:
+                  districts:
+                    type: array
+                    items: {$ref: '#/components/schemas/NumericOption'}
+                  subdistricts:
+                    type: array
+                    items:
+                      allOf:
+                        - {$ref: '#/components/schemas/NumericOption'}
+                        - type: object
+                          required: [district_id]
+                          properties:
+                            district_id: {type: integer, format: int64}
+                  property_types:
+                    type: array
+                    items:
+                      type: object
+                      required: [value, label, count]
+                      properties:
+                        value: {$ref: '#/components/schemas/PropertyType'}
+                        label: {type: string}
+                        count: {type: integer, format: int64, minimum: 1}
+                  bedrooms:
+                    type: array
+                    items: {$ref: '#/components/schemas/NumericOption'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /api/v1/clients/start:
+    post:
+      operationId: startClient
+      summary: Зарегистрировать или обновить клиента и добавить start
+      description: Повтор update_id для клиента возвращает исходное событие. Отсутствующее или null необязательное поле сохраняет старое значение; пустая строка обновляет его. Время устанавливается сервером.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [telegram_user_id]
+              properties:
+                telegram_user_id: {type: integer, format: int64, minimum: 1}
+                username: {type: [string, 'null'], maxLength: 256}
+                first_name: {type: [string, 'null'], maxLength: 256}
+                last_name: {type: [string, 'null'], maxLength: 256}
+                update_id: {type: integer, format: int64, minimum: 1}
+                source: {type: [string, 'null'], pattern: '^[A-Za-z0-9_-]{1,64}$', description: Параметр ссылки Telegram для этого запуска}
+            example: {telegram_user_id: 123456789, username: guest, first_name: Иван}
+      responses:
+        '200':
+          description: Клиент и новое событие start
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [client, event]
+                properties:
+                  client: {$ref: '#/components/schemas/Client'}
+                  event: {$ref: '#/components/schemas/Event'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /api/v1/events:
+    post:
+      operationId: recordEvent
+      summary: Сохранить поиск, открытие объявления или нажатие контакта менеджера
+      description: Клиент должен быть ранее зарегистрирован через /clients/start. unit_id сохраняется без внешнего ключа на пересобираемый каталог. Для search передайте filters и result_count без unit_id. Повтор update_id для клиента и типа события возвращает исходное событие. Для listing_open и contact_manager передайте unit_id без filters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [telegram_user_id, event_type]
+              oneOf:
+                - required: [filters]
+                  properties:
+                    event_type: {const: search}
+                  not: {required: [unit_id]}
+                - required: [unit_id]
+                  properties:
+                    event_type: {enum: [listing_open, contact_manager]}
+                  not:
+                    anyOf:
+                      - required: [filters]
+                      - required: [result_count]
+              properties:
+                telegram_user_id: {type: integer, format: int64, minimum: 1}
+                update_id: {type: integer, format: int64, minimum: 1}
+                result_count: {type: integer, minimum: 0}
+                event_type: {type: string, enum: [search, listing_open, contact_manager]}
+                filters: {$ref: '#/components/schemas/SearchFilters'}
+                unit_id: {type: integer, format: int64, minimum: 1}
+            example: {telegram_user_id: 123456789, event_type: listing_open, unit_id: 12345}
+      responses:
+        '201':
+          description: Новое событие
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [event]
+                properties:
+                  event: {$ref: '#/components/schemas/Event'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /api/v1/requests:
+    post:
+      operationId: saveRentalRequest
+      summary: Сохранить заявку до уведомления в Telegram
+      description: Клиента заранее регистрируют через /clients/start. Повтор тех же данных с тем же submission_key возвращает прежнюю квитанцию. Изменение данных даёт 409. Для новой заявки укажите manager_ids. Дата заезда проверяется по календарю Пхукета при первой записи. Без unit_id создаётся общая заявка на подбор.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RentalRequest'
+      responses:
+        '200':
+          description: Номер заявки и сохранённые данные объекта
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, listing_title, monthly_price, address]
+                properties:
+                  id: {type: integer, format: int64}
+                  listing_title: {type: [string, 'null']}
+                  monthly_price: {type: [integer, 'null'], format: int64}
+                  address: {type: [string, 'null']}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '409':
+          description: Этот submission_key уже использован с другими данными
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /api/v1/notifications/next:
+    get:
+      summary: Получить следующее готовое задание для единственного экземпляра бота
+      responses:
+        '200':
+          description: Задание или null, если очередь пуста
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: 'null'
+                  - type: object
+                    required: [id, recipient_id, attempts, request, receipt]
+                    properties:
+                      id: {type: integer, format: int64, minimum: 1}
+                      recipient_id: {type: integer, format: int64, minimum: 1}
+                      attempts: {type: integer, minimum: 0}
+                      request: {$ref: '#/components/schemas/RentalRequest'}
+                      receipt: {$ref: '#/components/schemas/RequestReceipt'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/notifications/{id}:
+    post:
+      summary: Зафиксировать результат попытки по её исходному счётчику attempts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [attempts, status, delay_seconds]
+              properties:
+                attempts: {type: integer, minimum: 0}
+                status: {type: string, enum: [pending, delivered, failed]}
+                delay_seconds: {type: integer, minimum: 0, description: Положительное число для pending}
+                error: {type: string, maxLength: 60}
+      responses:
+        '200': {description: Результат принят}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+components:
+  parameters:
+    DistrictID:
+      name: district_id
+      in: query
+      description: Повторите параметр для поиска по любому из указанных районов
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 100
+        items: {type: integer, format: int64, minimum: 1}
+    SubdistrictID:
+      name: subdistrict_id
+      in: query
+      description: Повторите параметр для поиска по любому из указанных подрайонов в пределах выбранных районов
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 100
+        items: {type: integer, format: int64, minimum: 1}
+    PropertyType:
+      name: property_type
+      in: query
+      description: Повторите параметр для поиска по любому из указанных типов жилья
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 100
+        items: {$ref: '#/components/schemas/PropertyType'}
+    PriceMin:
+      name: price_min
+      in: query
+      description: Минимальная месячная цена в RUB, включительно
+      schema: {type: integer, format: int64, minimum: 0}
+    PriceMax:
+      name: price_max
+      in: query
+      description: Максимальная месячная цена в RUB, включительно; не меньше price_min
+      schema: {type: integer, format: int64, minimum: 0}
+    Bedrooms:
+      name: bedrooms
+      in: query
+      description: Повторите параметр для поиска по любому из указанных чисел спален. 0 означает студию.
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 100
+        items: {type: integer, format: int64, minimum: 0}
+  responses:
+    BadRequest:
+      description: Некорректные параметры или JSON
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    NotFound:
+      description: Объявление или клиент не найден
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Unavailable:
+      description: База данных недоступна
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Internal:
+      description: Внутренняя ошибка
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: {type: string}
+            message: {type: string}
+    PropertyType:
+      type: string
+      enum: [condo, villa, house, apartment, townhouse, penthouse]
+    Photo:
+      type: object
+      required: [idx, path]
+      properties:
+        idx: {type: integer, minimum: 0}
+        path:
+          type: string
+          description: Абсолютный локальный путь; первое фото в массиве — главное, независимо от idx
+          example: /srv/fazwaz/images/12345/0.webp
+    SearchFilters:
+      type: object
+      additionalProperties: false
+      properties:
+        district_id: {type: integer, format: int64, minimum: 1}
+        subdistrict_id: {type: integer, format: int64, minimum: 1}
+        district_ids:
+          type: array
+          maxItems: 100
+          items: {type: integer, format: int64, minimum: 1}
+        subdistrict_ids:
+          type: array
+          maxItems: 100
+          items: {type: integer, format: int64, minimum: 1}
+        property_type: {$ref: '#/components/schemas/PropertyType'}
+        price_min: {type: integer, format: int64, minimum: 0}
+        price_max: {type: integer, format: int64, minimum: 0, description: Сумма в RUB не ниже price_min}
+        bedrooms: {type: integer, format: int64, minimum: 0}
+        bedroom_counts:
+          type: array
+          maxItems: 100
+          items: {type: integer, format: int64, minimum: 0}
+        property_types:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/PropertyType'}
+        sort: {type: string, enum: [price_asc, price_desc], default: price_asc}
+    RequestReceipt:
+      type: object
+      required: [id, listing_title, monthly_price, address]
+      properties:
+        id: {type: integer, format: int64, minimum: 1}
+        listing_title: {type: [string, 'null']}
+        monthly_price: {type: [integer, 'null']}
+        address: {type: [string, 'null']}
+    RentalRequest:
+      type: object
+      additionalProperties: false
+      required: [telegram_user_id, submission_key, filters]
+      oneOf:
+        - required: [check_in, check_out]
+          not: {required: [rental_term]}
+        - required: [rental_term]
+          not:
+            anyOf:
+              - required: [check_in]
+              - required: [check_out]
+        - not:
+            anyOf:
+              - required: [check_in]
+              - required: [check_out]
+              - required: [rental_term]
+      properties:
+        telegram_user_id: {type: integer, format: int64, minimum: 1}
+        manager_ids:
+          description: Получатели уведомления, обязательны для новой заявки.
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {type: integer, minimum: 1, format: int64}
+        submission_key: {type: string, pattern: '^[a-f0-9]{32}$'}
+        unit_id: {type: integer, format: int64, minimum: 1}
+        username: {type: string, maxLength: 256}
+        first_name: {type: string, maxLength: 256}
+        last_name: {type: string, maxLength: 256}
+        phone: {type: string, pattern: '^\+?[0-9]{5,20}$'}
+        filters: {$ref: '#/components/schemas/SearchFilters'}
+        check_in: {type: string, format: date}
+        check_out: {type: string, format: date, description: Позже даты заезда}
+        rental_term: {type: string, minLength: 1, maxLength: 120}
+    Card:
+      type: object
+      required: [unit_id, title, property_type, property_type_label, price, currency, district_id, district, subdistrict_id, subdistrict, bedrooms, bathrooms, floor_area, photo_count, photos]
+      properties:
+        unit_id: {type: integer, format: int64, minimum: 1}
+        title: {type: string}
+        description_excerpt: {type: [string, 'null'], maxLength: 280, description: Фрагмент описания в ответе списка}
+        property_type: {$ref: '#/components/schemas/PropertyType'}
+        property_type_label: {type: string, description: Русская подпись типа жилья}
+        price: {type: integer, format: int64, minimum: 1, description: Месячная цена в RUB}
+        currency: {type: string, const: RUB}
+        district_id: {type: integer, format: int64}
+        district: {type: string}
+        subdistrict_id: {type: integer, format: int64}
+        subdistrict: {type: string}
+        bedrooms: {type: integer, minimum: 0}
+        bathrooms: {type: number, minimum: 0}
+        floor_area: {type: number, exclusiveMinimum: 0, description: Площадь жилья в м²}
+        photo_count: {type: integer, minimum: 0}
+        photos:
+          type: array
+          description: До пяти фотографий для списка; все фотографии для подробностей
+          items: {$ref: '#/components/schemas/Photo'}
+    Detail:
+      allOf:
+        - {$ref: '#/components/schemas/Card'}
+        - type: object
+          properties:
+            description: {type: [string, 'null']}
+            land_area: {type: [number, 'null'], description: Площадь участка в м²}
+            floor_number: {type: [integer, 'null']}
+            total_floors: {type: [integer, 'null']}
+            furnishing: {type: [string, 'null'], enum: [fully_furnished, partly_furnished, unfurnished, null]}
+            construction_year: {type: [integer, 'null']}
+            project: {type: [string, 'null']}
+            min_lease_months: {type: [integer, 'null']}
+            pet_policy: {type: string, enum: [not_allowed, all_pets, dogs_allowed, cats_allowed, unknown]}
+            availability_status: {type: string, enum: [available_now, from_date, check_availability, unknown]}
+            availability_date: {type: [string, 'null'], format: date}
+            deposit_amount: {type: [integer, 'null'], description: Только депозит RUB; другой исходной валюте соответствует null}
+            deposit_currency: {type: [string, 'null'], enum: [RUB, null]}
+            address: {type: [string, 'null']}
+            latitude: {type: number, minimum: -90, maximum: 90}
+            longitude: {type: number, minimum: -180, maximum: 180}
+            amenities: {type: array, items: {type: string}}
+            views: {type: array, items: {type: string}}
+            project_amenities: {type: array, items: {type: string}}
+            nearby:
+              type: array
+              items:
+                type: object
+                required: [name, distance_m, travel_minutes, travel_mode, latitude, longitude]
+                properties:
+                  name: {type: string}
+                  distance_m: {type: integer, minimum: 0}
+                  travel_minutes: {type: integer, minimum: 0}
+                  travel_mode: {type: string, enum: [walk, drive]}
+                  latitude: {type: number}
+                  longitude: {type: number}
+    NumericOption:
+      type: object
+      required: [value, label, count]
+      properties:
+        value: {type: integer, format: int64, minimum: 0}
+        label: {type: string, description: Русская подпись; для bedrooms=0 — Студия}
+        count: {type: integer, format: int64, minimum: 1}
+    Client:
+      type: object
+      required: [id, telegram_user_id, username, first_name, last_name, created_at, updated_at]
+      properties:
+        id: {type: integer, format: int64}
+        telegram_user_id: {type: integer, format: int64}
+        username: {type: [string, 'null'], maxLength: 256}
+        first_name: {type: [string, 'null'], maxLength: 256}
+        last_name: {type: [string, 'null'], maxLength: 256}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    Event:
+      type: object
+      required: [id, client_id, event_type, unit_id, occurred_at]
+      properties:
+        id: {type: integer, format: int64}
+        client_id: {type: integer, format: int64}
+        event_type: {type: string, enum: [start, search, listing_open, contact_manager]}
+        unit_id: {type: [integer, 'null'], format: int64, description: null для start и search}
+        source: {type: string, description: Параметр ссылки Telegram для события start}
+        result_count: {type: integer, minimum: 0}
+        filters: {$ref: '#/components/schemas/SearchFilters'}
+        occurred_at: {type: string, format: date-time, description: Серверное время UTC}
