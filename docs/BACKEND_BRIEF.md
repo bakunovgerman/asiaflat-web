@@ -296,7 +296,8 @@ Query:
 Фронтенд `thainest-web` реализовал BFF-контракт из раздела 7/8 по согласованной спецификации:
 
 - `GET /media/{unit_id}/{idx}` — прокси в `fazwaz-api` (`/media/{unit_id}/{idx}`), наружу только same-origin `/media/...`;
-- `POST /api/v1/web/requests` — веб-заявка без Telegram-клиента (`name`, `phone`, `unit_id`, `submission_key`, `manager_ids`, опциональные `check_in/check_out`, `filters`);
+- `POST /api/v1/web/requests` — веб-заявка без Telegram-клиента (`name`, `phone`, `unit_id`, `submission_key`, `manager_ids`, опциональные `telegram_contact`, `check_in/check_out`, `filters`);
+  - `telegram_contact` (string, optional): trim, ≤256 символов, `^(?:@?[A-Za-z0-9_]{5,32}|(?:https?:\/\/)?(?:t\.me|telegram\.me)\/[A-Za-z0-9_+\-/]+)$` (case-insensitive); пустое значение не отправляется, в события/аналитику и логи не попадает. Участвует в подписи идемпотентности заявки. **Backend с поддержкой `telegram_contact` нужно выкатить раньше фронта**: BFF/UI уже отправляют поле, а strict-валидация backend без него вернёт 400;
 - `POST /api/v1/web/events` — веб-аналитика (`session_key`, `session` с first-touch атрибуцией, `event` с allowlist-полями: `search`, `ai_search`, `listing_open`, `contact_manager`, `request_submitted`).
 
 В `../fazwaz-backend/openapi.yaml` (снимок `openapi/fazwaz-api.yaml`) эти эндпоинты ещё не описаны; BFF работает через локальные zod-схемы и адаптеры. После добавления эндпоинтов в backend выполнить `npm run sync:api`. Бэкенд по-прежнему нужно доработать под контракт; фронт не редактирует соседние репозитории.

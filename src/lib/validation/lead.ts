@@ -17,6 +17,22 @@ export function isValidPhone(input: string): boolean {
   return PHONE_RE.test(normalizePhone(input));
 }
 
+export const TELEGRAM_CONTACT_RE =
+  /^(?:@?[A-Za-z0-9_]{5,32}|(?:https?:\/\/)?(?:t\.me|telegram\.me)\/[A-Za-z0-9_+\-/]+)$/i;
+export const TELEGRAM_CONTACT_MAX_LENGTH = 256;
+export const TELEGRAM_CONTACT_ERROR =
+  "Укажите Telegram в формате @username или ссылку t.me/...";
+
+export const telegramContactSchema = z
+  .string()
+  .trim()
+  .max(TELEGRAM_CONTACT_MAX_LENGTH, "Слишком длинный Telegram")
+  .transform((value) => (value === "" ? undefined : value))
+  .refine(
+    (value) => value === undefined || TELEGRAM_CONTACT_RE.test(value),
+    TELEGRAM_CONTACT_ERROR,
+  );
+
 export const phoneSchema = z
   .string()
   .max(64, "Слишком длинный номер")
@@ -29,6 +45,7 @@ export const phoneSchema = z
 export const leadFormSchema = z.object({
   name: z.string().trim().min(1, "Укажите имя").max(256, "Имя слишком длинное"),
   phone: phoneSchema,
+  telegram_contact: telegramContactSchema.optional(),
   website: z.string().max(256).optional(),
 });
 
@@ -45,6 +62,7 @@ export const leadSubmissionSchema = z
   .object({
     name: z.string().trim().min(1).max(256),
     phone: phoneSchema,
+    telegram_contact: telegramContactSchema.optional(),
     unit_id: z.number().int().positive(),
     submission_key: z.string().regex(/^[a-f0-9]{32}$/),
     check_in: optionalDate,

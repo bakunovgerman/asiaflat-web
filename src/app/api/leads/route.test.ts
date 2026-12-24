@@ -96,6 +96,52 @@ describe("POST /api/leads", () => {
     });
   });
 
+  it("передаёт telegram_contact в /api/v1/web/requests только при наличии", async () => {
+    fetchMock.mockImplementation(async () => {
+      return new Response(
+        JSON.stringify({
+          id: 9,
+          listing_title: null,
+          monthly_price: null,
+          address: null,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    });
+
+    const without = await POST(makeRequest(validBody));
+    expect(without.status).toBe(200);
+    const sentWithout = JSON.parse(
+      String((fetchMock.mock.calls[0]![1] as RequestInit).body),
+    ) as Record<string, unknown>;
+    expect(sentWithout).not.toHaveProperty("telegram_contact");
+
+    const withTelegram = await POST(
+      makeRequest({ ...validBody, telegram_contact: "  @ivan_phuket  " }),
+    );
+    expect(withTelegram.status).toBe(200);
+    const sentWith = JSON.parse(
+      String((fetchMock.mock.calls[1]![1] as RequestInit).body),
+    ) as Record<string, unknown>;
+    expect(sentWith.telegram_contact).toBe("@ivan_phuket");
+  });
+
+  it("отклоняет невалидный telegram_contact без вызова upstream", async () => {
+    for (const bad of ["@iv", "ivan petrov", "https://example.com/ivan"]) {
+      const response = await POST(
+        makeRequest({ ...validBody, telegram_contact: bad }),
+      );
+      expect(response.status).toBe(400);
+      const json = (await response.json()) as {
+        ok: boolean;
+        error: { code: string };
+      };
+      expect(json.ok).toBe(false);
+      expect(json.error.code).toBe("validation_error");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("повтор с тем же submission_key сохраняет ключ; ошибка upstream → 503 и повтор возможен", async () => {
     fetchMock
       .mockResolvedValueOnce(upstreamError(503, "database_unavailable"))

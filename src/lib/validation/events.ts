@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { searchFiltersSchema, SORT_VALUES } from "@/lib/search-params";
+import { TELEGRAM_CONTACT_RE } from "@/lib/validation/lead";
 
 export const EVENT_TYPES = [
   "search",
@@ -81,6 +82,7 @@ export const webRequestPayloadSchema = z
     check_in: z.string().optional(),
     check_out: z.string().optional(),
     filters: searchFiltersSchema.optional(),
+    telegram_contact: z.string().max(256).regex(TELEGRAM_CONTACT_RE).optional(),
   })
   .strict();
 

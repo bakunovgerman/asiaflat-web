@@ -19,6 +19,19 @@ const PNG_1X1 = Buffer.from(
   "base64",
 );
 
+const TELEGRAM_CONTACT_RE =
+  /^(?:@?[A-Za-z0-9_]{5,32}|(?:https?:\/\/)?(?:t\.me|telegram\.me)\/[A-Za-z0-9_+\-/]+)$/i;
+
+function isValidTelegramContact(value) {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  return (
+    trimmed.length > 0 &&
+    trimmed.length <= 256 &&
+    TELEGRAM_CONTACT_RE.test(trimmed)
+  );
+}
+
 let log = [];
 let submissions = new Map();
 let events = new Map();
@@ -267,6 +280,12 @@ async function handleBackend(req, res, url) {
       payload.manager_ids.length === 0
     ) {
       return sendError(res, 400, "invalid_body", "manager_ids required");
+    }
+    if (
+      Object.prototype.hasOwnProperty.call(payload, "telegram_contact") &&
+      !isValidTelegramContact(payload.telegram_contact)
+    ) {
+      return sendError(res, 400, "invalid_body", "invalid telegram_contact");
     }
     if (payload.phone === "+79990000000") {
       return sendError(res, 503, "database_unavailable", "db down");

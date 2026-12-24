@@ -55,7 +55,7 @@ export async function POST(request: Request) {
         ok: false,
         error: {
           code: "validation_error",
-          message: "Проверьте имя и телефон.",
+          message: "Проверьте имя, телефон и Telegram.",
         },
       },
       { status: 400, headers: NO_STORE },
@@ -93,6 +93,9 @@ export async function POST(request: Request) {
     submission_key: data.submission_key,
     manager_ids: managerIds,
   };
+  if (data.telegram_contact) {
+    payload.telegram_contact = data.telegram_contact;
+  }
   if (data.check_in && data.check_out) {
     payload.check_in = data.check_in;
     payload.check_out = data.check_out;

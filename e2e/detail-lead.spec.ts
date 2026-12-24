@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { getStubLog, resetStub, waitForLog } from "./helpers";
+import { BACKEND_URL, getStubLog, resetStub, waitForLog } from "./helpers";
 
 test.beforeEach(async ({ request }) => {
   await resetStub(request);
@@ -68,6 +68,7 @@ test("карточка: данные, галерея /media, CTA и успешн
     sort: "price_asc",
   });
   expect(sent).not.toHaveProperty("website");
+  expect(sent).not.toHaveProperty("telegram_contact");
 
   const firstKey = sent.submission_key as string;
 
@@ -183,6 +184,73 @@ test("ошибка заявки сохраняет поля и повторяе�
   // Без дат из контекста поля дат не отправляются.
   expect(requests[3]!.body).not.toHaveProperty("check_in");
   expect(requests[3]!.body).not.toHaveProperty("check_out");
+});
+
+test("форма отправляет необязательный Telegram и сбрасывает его после успеха", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/catalog/1001");
+  await page.getByRole("button", { name: "Уточнить доступность" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Имя").fill("Иван");
+  await dialog.getByLabel("Телефон").fill("+7 (999) 111-22-33");
+  const telegram = dialog.getByLabel("Telegram (необязательно)");
+  await expect(telegram).toBeVisible();
+  await telegram.fill("  @ivan_phuket  ");
+  await dialog.getByRole("button", { name: "Отправить заявку" }).click();
+
+  await expect(dialog.getByRole("status")).toContainText(
+    /Заявка №1 принята, менеджер свяжется/,
+  );
+
+  const entries = await waitForLog(request, (log) =>
+    log.some((e) => e.path === "/api/v1/web/requests"),
+  );
+  const requestEntry = entries.find((e) => e.path === "/api/v1/web/requests")!;
+  const sent = requestEntry.body as Record<string, unknown>;
+  expect(sent.telegram_contact).toBe("@ivan_phuket");
+  expect(sent).not.toHaveProperty("website");
+
+  const eventEntries = entries.filter((e) => e.path === "/api/v1/web/events");
+  const eventsJson = JSON.stringify(eventEntries.map((e) => e.body));
+  expect(eventsJson).not.toContain("@ivan_phuket");
+  expect(eventsJson).not.toContain("telegram_contact");
+
+  await dialog.getByRole("button", { name: "Готово" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", { name: "Уточнить доступность" }).click();
+  const dialog2 = page.getByRole("dialog");
+  await expect(dialog2).toBeVisible();
+  await expect(dialog2.getByLabel("Telegram (необязательно)")).toHaveValue("");
+});
+
+test("стаб backend валидирует telegram_contact и учитывает его в идемпотентности", async ({
+  request,
+}) => {
+  const base = {
+    name: "Иван",
+    phone: "+79991112233",
+    unit_id: 1001,
+    submission_key: "b".repeat(32),
+    manager_ids: [111, 222],
+  };
+  const invalid = await request.post(`${BACKEND_URL}/api/v1/web/requests`, {
+    data: { ...base, telegram_contact: "ivan petrov" },
+  });
+  expect(invalid.status()).toBe(400);
+  expect((await invalid.json()).error.code).toBe("invalid_body");
+
+  const first = await request.post(`${BACKEND_URL}/api/v1/web/requests`, {
+    data: { ...base, telegram_contact: "@ivan_phuket" },
+  });
+  expect(first.status()).toBe(200);
+
+  const changed = await request.post(`${BACKEND_URL}/api/v1/web/requests`, {
+    data: { ...base, telegram_contact: "@other_user" },
+  });
+  expect(changed.status()).toBe(409);
+  expect((await changed.json()).error.code).toBe("submission_conflict");
 });
 
 test("404 карточки → страница not found", async ({ page }) => {

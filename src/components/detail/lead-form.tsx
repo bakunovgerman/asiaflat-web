@@ -82,7 +82,7 @@ export function LeadForm({
     formState: { errors },
   } = useForm<LeadFormValues, unknown, LeadFormParsed>({
     resolver: zodResolver(leadFormSchema),
-    defaultValues: { name: "", phone: "", website: "" },
+    defaultValues: { name: "", phone: "", telegram_contact: "", website: "" },
   });
 
   useEffect(() => {
@@ -102,6 +102,9 @@ export function LeadForm({
         unit_id: unitId,
         submission_key: submissionKey,
       };
+      if (values.telegram_contact) {
+        body.telegram_contact = values.telegram_contact;
+      }
       if (values.website) body.website = values.website;
       if (checkIn && checkOut) {
         body.check_in = checkIn;
@@ -137,7 +140,7 @@ export function LeadForm({
         unit_id: unitId,
         request_id: payload.receipt.id,
       });
-      reset({ name: "", phone: "", website: "" });
+      reset({ name: "", phone: "", telegram_contact: "", website: "" });
     } catch {
       setServerError(
         "Не удалось отправить заявку. Проверьте связь и попробуйте ещё раз.",
@@ -260,6 +263,25 @@ export function LeadForm({
                     Формат: цифры и возможный «+» в начале.
                   </FieldDescription>
                   <FieldError errors={[errors.phone]} />
+                </Field>
+
+                <Field data-invalid={Boolean(errors.telegram_contact)}>
+                  <FieldLabel htmlFor="lead-telegram">
+                    Telegram (необязательно)
+                  </FieldLabel>
+                  <Input
+                    id="lead-telegram"
+                    type="text"
+                    autoComplete="off"
+                    className="h-11"
+                    aria-invalid={Boolean(errors.telegram_contact)}
+                    placeholder="@username или ссылка t.me/..."
+                    {...register("telegram_contact")}
+                  />
+                  <FieldDescription>
+                    Например, @ivan или https://t.me/ivan
+                  </FieldDescription>
+                  <FieldError errors={[errors.telegram_contact]} />
                 </Field>
 
                 <div className="hidden" aria-hidden="true">
