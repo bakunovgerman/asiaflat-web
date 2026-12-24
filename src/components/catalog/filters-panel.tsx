@@ -169,30 +169,36 @@ export function FiltersPanel({
               Выберите один или несколько районов.
             </p>
             <div className="grid gap-0.5">
-              {AREAS.map((area) => {
-                const count = filtersView.subdistricts.find(
-                  (s) => s.value === area.subdistrictId,
-                )?.count;
-                return (
-                  <CheckRow
-                    key={area.slug}
-                    checked={draft.areas.includes(area.slug)}
-                    onChange={(next) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        areas: toggleValue<AreaSlug>(
-                          prev.areas,
-                          area.slug,
-                          next,
-                        ),
-                      }))
-                    }
-                    label={area.name}
-                    hint={area.hint !== area.name ? area.hint : undefined}
-                    count={count}
-                  />
-                );
-              })}
+              {AREAS.filter((area) => area.showInFilters !== false).map(
+                (area) => {
+                  let count: number | undefined;
+                  for (const id of area.subdistrictIds) {
+                    const found = filtersView.subdistricts.find(
+                      (s) => s.value === id,
+                    );
+                    if (found) count = (count ?? 0) + found.count;
+                  }
+                  return (
+                    <CheckRow
+                      key={area.slug}
+                      checked={draft.areas.includes(area.slug)}
+                      onChange={(next) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          areas: toggleValue<AreaSlug>(
+                            prev.areas,
+                            area.slug,
+                            next,
+                          ),
+                        }))
+                      }
+                      label={area.name}
+                      hint={area.hint !== area.name ? area.hint : undefined}
+                      count={count}
+                    />
+                  );
+                },
+              )}
             </div>
           </section>
         )}

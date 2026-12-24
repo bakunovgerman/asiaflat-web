@@ -4,6 +4,7 @@ import { isValidDateString } from "@/lib/dates";
 import {
   AREA_SLUGS,
   PROPERTY_TYPES,
+  resolveAreaSlug,
   type AreaSlug,
   type PropertyType,
 } from "@/lib/locations";
@@ -145,6 +146,22 @@ function normalizeStringArray(
   return result;
 }
 
+function normalizeAreaArray(value: unknown): AreaSlug[] | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (!Array.isArray(value)) return undefined;
+  if (value.length === 0) return [];
+  const result: AreaSlug[] = [];
+  for (const item of value) {
+    if (typeof item !== "string") continue;
+    const slug = resolveAreaSlug(item);
+    if (!slug) continue;
+    if (!result.includes(slug)) result.push(slug);
+  }
+  if (result.length === 0) return undefined;
+  return result;
+}
+
 function normalizeBedrooms(value: unknown): number[] | null | undefined {
   if (value === undefined) return undefined;
   if (value === null) return null;
@@ -232,20 +249,15 @@ export function normalizeAiResponse(
 
   const bedrooms = normalizeBedrooms(data.bedrooms);
 
-  const areasPrimary = normalizeStringArray(data.areas_primary, AREA_SLUGS) as
-    AreaSlug[] | null | undefined;
+  const areasPrimary = normalizeAreaArray(data.areas_primary);
 
-  let areasFallback = normalizeStringArray(data.areas_fallback, AREA_SLUGS) as
-    AreaSlug[] | null | undefined;
+  let areasFallback = normalizeAreaArray(data.areas_fallback);
   if (Array.isArray(areasFallback)) {
     const patongOnly = areasFallback.filter((slug) => slug === "patong");
     areasFallback = patongOnly.length > 0 ? patongOnly : [];
   }
 
-  const excludedAreas = normalizeStringArray(
-    data.excluded_areas,
-    AREA_SLUGS,
-  ) as AreaSlug[] | null | undefined;
+  const excludedAreas = normalizeAreaArray(data.excluded_areas);
 
   const currency =
     typeof data.currency === "string"

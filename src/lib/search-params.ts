@@ -4,6 +4,7 @@ import { isValidDateString } from "@/lib/dates";
 import {
   AREA_SLUGS,
   PROPERTY_TYPES,
+  areasToSubdistrictIds,
   resolveAreaSlug,
   type AreaSlug,
   type PropertyType,
@@ -422,19 +423,11 @@ export function toSearchFiltersPayload(
 }
 
 function areasToSubdistrictIdsSafe(areas: AreaSlug[]): number[] {
-  const map: Record<AreaSlug, number> = {
-    kata: 5,
-    karon: 5,
-    surin: 17,
-    bangtao: 17,
-    patong: 3,
-  };
-  const ids: number[] = [];
-  for (const area of areas) {
-    const id = map[area];
-    if (id && !ids.includes(id)) ids.push(id);
+  try {
+    return areasToSubdistrictIds(areas);
+  } catch {
+    return [];
   }
-  return ids;
 }
 
 export function hasActiveSearchFilters(filters: CatalogFilters): boolean {

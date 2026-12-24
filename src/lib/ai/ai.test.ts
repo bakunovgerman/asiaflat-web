@@ -97,6 +97,23 @@ describe("AI response normalization", () => {
     expect(order.notices.join(" ")).toContain("выезд должен быть позже");
   });
 
+  it("распознаёт русские названия районов и псевдонимы в ответе модели", () => {
+    const result = normalizeAiResponse(
+      {
+        areas_primary: ["Равай", "Nai Harn", "Ко-Кэу", "Чернгтале"],
+        excluded_areas: ["Тхаланг"],
+      },
+      { today: "2026-12-24" },
+    );
+    expect(result.areasPrimary).toEqual([
+      "rawai",
+      "ko-kaew",
+      "cherngtalay",
+    ]);
+    expect(result.excludedAreas).toEqual(["thalang"]);
+    expect(result.unsupportedConditions).toEqual([]);
+  });
+
   it("понимает очистку измерений через null и []", () => {
     const cleared = normalizeAiResponse(
       {

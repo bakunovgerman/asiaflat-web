@@ -508,7 +508,7 @@ export function CatalogShell({
           {showAreaHint && !isFallback ? (
             <p className="text-xs text-muted-foreground">
               «Ката» и «Карон» в каталоге соответствуют одному подрайону (Ката /
-              Карон), «Сурин» и «Банг Тао» — Чернгтале.
+              Карон), «Сурин», «Банг Тао» и «Чернгтале» — подрайону Чернгтале.
             </p>
           ) : null}
         </section>
