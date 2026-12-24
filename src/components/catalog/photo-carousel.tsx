@@ -93,7 +93,7 @@ export function PhotoCarousel({
                 fill
                 sizes={sizes}
                 priority={priority && index === 0}
-                className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                className="object-cover"
               />
             </div>
           ))}

@@ -33,7 +33,7 @@ Public catalog website for rental housing in Phuket (Russian UI, ₽/month) buil
 
 ## Code search
 
-Prefer the `ast-index` MCP tools (`search`, `outline`, `symbol`, `usages`, `callers`, `refs`, `implementations`, `changed`) before grep or bulk reads. Call `outline` before reading files longer than 500 lines. `.opencode/plugins/ast-index-freshness.ts` runs `ast-index update` before every model step, so the index is kept fresh automatically; fall back to grep if ast-index returns nothing.
+Use the installed `ast-index` **CLI via shell** before `grep`, `glob`, or bulk file reads for code (`src/**`, `e2e/**`, `scripts/**`). The MCP server is not configured in this repo. Follow the full workflow in `.opencode/skills/ast-index/SKILL.md` (load the `ast-index` skill for code-search tasks): `ast-index explore "<query>"` for intent/areas, `search`/`symbol`/`class` with `--with-content` for known names, `outline <file>` before reading files longer than 500 lines, `usages`/`refs`/`callers`/`implementations`/`graph` for relationships. `.opencode/plugins/ast-index-freshness.ts` runs `ast-index update` via CLI before every model step, so the index stays fresh automatically; run `ast-index rebuild` only if the index is missing. Use `grep`/`glob`/whole-file reads only for Markdown/configs/plain text, regex/string literals/comments, or when `ast-index` returns nothing — never repeat a search with grep after ast-index returned results.
 
 ## Commands
 

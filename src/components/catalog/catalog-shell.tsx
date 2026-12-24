@@ -342,10 +342,21 @@ export function CatalogShell({
               placeholder={SEARCH_PLACEHOLDER}
               className="block min-h-20 w-full resize-none rounded-xl border border-input bg-background/60 py-3 pr-4 pl-11 text-base leading-6 text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:bg-card focus-visible:ring-3 focus-visible:ring-ring/15 sm:min-h-12 sm:py-2.5"
               onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  event.currentTarget.form?.requestSubmit();
+                if (
+                  event.key !== "Enter" ||
+                  event.shiftKey ||
+                  event.nativeEvent.isComposing
+                ) {
+                  return;
                 }
+                if (
+                  window.matchMedia("(pointer: coarse)").matches ||
+                  window.matchMedia("(max-width: 639px)").matches
+                ) {
+                  return;
+                }
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
               }}
             />
           </div>
