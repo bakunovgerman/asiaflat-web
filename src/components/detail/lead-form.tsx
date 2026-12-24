@@ -299,7 +299,7 @@ export function LeadForm({
           )}
         </ResponsiveSheetBody>
 
-        <ResponsiveSheetFooter>
+        <ResponsiveSheetFooter className="flex-col-reverse">
           {receipt ? (
             <Button
               type="button"
