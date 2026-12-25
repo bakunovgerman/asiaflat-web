@@ -179,6 +179,25 @@ test("golden-фраза: URL, чипы, даты, Патонг скрыт, fallb
         }),
       ]),
     );
+
+  await expect
+    .poll(async () =>
+      (await getStubLog(request))
+        .filter(
+          (e) =>
+            e.path === "/api/v1/web/events" &&
+            (e.body as { event?: { event_type?: string; search_mode?: string } })
+              .event?.event_type === "search" &&
+            (e.body as { event?: { search_mode?: string } }).event
+              ?.search_mode === "ai",
+        )
+        .map(
+          (e) =>
+            (e.body as { event?: { result_count?: number } }).event
+              ?.result_count,
+        ),
+    )
+    .toEqual([4]);
 });
 
 test("ИИ: спальни переопределяют текущий фильтр", async ({ page }) => {

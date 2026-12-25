@@ -173,44 +173,58 @@ export function CatalogShell({
   const [feedback, setFeedback] = useState<AiFeedback | null>(null);
   const [sheet, setSheet] = useState<FilterSection | null>(null);
 
-  const [searchMode, setSearchMode] = useState<SearchMode>(initialSearchMode);
+  const modeRef = useRef<SearchMode>(initialSearchMode);
+  const [pendingSearch, setPendingSearch] = useState<{
+    mode: SearchMode;
+    query: string;
+  } | null>(null);
+  const appliedPendingRef = useRef<typeof pendingSearch>(null);
   const lastSearchSignature = useRef<string | null>(null);
 
-  const searchPayload = toSearchFiltersPayload(filters);
-  const searchSignature = JSON.stringify({
-    filters: searchPayload,
-    checkIn: filters.checkIn,
-    checkOut: filters.checkOut,
-    fallback: filters.fallback,
-    page: filters.page,
-    pageSize: filters.pageSize,
-    count: resultCount,
-    mode: searchMode,
-  });
-
   useEffect(() => {
-    if (lastSearchSignature.current === searchSignature) return;
-    lastSearchSignature.current = searchSignature;
-    if (!shouldTrackOnce(`search:${searchSignature}`, 10_000)) return;
+    const currentFiltersQuery = filtersToQueryString(
+      normalizeCatalogFilters(filters),
+    );
+    if (pendingSearch && appliedPendingRef.current !== pendingSearch) {
+      if (pendingSearch.query !== currentFiltersQuery) return;
+      appliedPendingRef.current = pendingSearch;
+      modeRef.current = pendingSearch.mode;
+    }
+    const signature = JSON.stringify({
+      filters: toSearchFiltersPayload(filters),
+      checkIn: filters.checkIn,
+      checkOut: filters.checkOut,
+      fallback: filters.fallback,
+      page: filters.page,
+      pageSize: filters.pageSize,
+      count: resultCount,
+      mode: modeRef.current,
+    });
+    if (lastSearchSignature.current === signature) return;
+    lastSearchSignature.current = signature;
+    if (!shouldTrackOnce(`search:${signature}`, 10_000)) return;
     track({
       event_type: "search",
-      search_mode: searchMode,
+      search_mode: modeRef.current,
       result_count: resultCount,
       filters: toSearchFiltersPayload(filters),
       ...catalogStateForEvent(filters),
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchSignature]);
+  }, [filters, resultCount, pendingSearch]);
 
   const applyFilters = (
     next: CatalogFilters,
     mode: SearchMode,
     clearFeedback = true,
   ) => {
+    const normalized = normalizeCatalogFilters(next);
+    setPendingSearch({
+      mode,
+      query: filtersToQueryString(normalized),
+    });
     clearCatalogRestore();
-    setSearchMode(mode);
     if (clearFeedback) setFeedback(null);
-    void setQueryStates(filtersToUrlState(normalizeCatalogFilters(next)), {
+    void setQueryStates(filtersToUrlState(normalized), {
       scroll: false,
     });
   };
@@ -302,7 +316,10 @@ export function CatalogShell({
         if (changed) {
           applyFilters(merged, "ai", false);
         } else {
-          setSearchMode("ai");
+          setPendingSearch({
+            mode: "ai",
+            query: filtersToQueryString(normalizeCatalogFilters(merged)),
+          });
           clearCatalogRestore();
           void setQueryStates(filtersToUrlState(merged), { scroll: false });
         }
