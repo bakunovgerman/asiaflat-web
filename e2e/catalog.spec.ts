@@ -110,6 +110,9 @@ test("golden-фраза: URL, чипы, даты, Патонг скрыт, fallb
   expect(bodyText).not.toContain("Патонг");
   expect(bodyText).not.toMatch(/гост|животн|питомц/i);
   await expect(input).toHaveValue("");
+  await expect(
+    page.locator('section[aria-label="Поиск жилья"] [role="status"]'),
+  ).toHaveCount(0);
 
   const entries = await waitForLog(request, (log) =>
     log.some(

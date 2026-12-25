@@ -382,6 +382,12 @@ export function CatalogShell({
   const hasFilters =
     hasActiveSearchFilters(filters) || Boolean(filters.fallback);
 
+  const hasFeedback =
+    feedback !== null &&
+    (Boolean(feedback.error) ||
+      feedback.unsupported.length > 0 ||
+      feedback.notices.length > 0);
+
   const showAreaHint = filters.areas.some(
     (slug) => AREAS.find((a) => a.slug === slug)?.hint !== getAreaName(slug),
   );
@@ -461,7 +467,7 @@ export function CatalogShell({
           </Button>
         </form>
 
-        {feedback && (
+        {hasFeedback && feedback ? (
           <div
             role="status"
             aria-live="polite"
@@ -481,7 +487,7 @@ export function CatalogShell({
               </p>
             ))}
           </div>
-        )}
+        ) : null}
 
         <div className="mt-3.5 flex flex-wrap items-center gap-1.5 sm:gap-2">
           <Button
