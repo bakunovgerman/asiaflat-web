@@ -98,4 +98,6 @@ E2E (`npm run test:e2e`) запускает Next dev на порту `3100` со
 
 ## Деплой
 
-Целевая площадка — тот же VPS, что `fazwaz-api` и фото, за Caddy/Nginx (Next.js `standalone` в systemd). Vercel не подходит: upstream слушает loopback, а фотографии лежат на локальном диске. Подробности — в `docs/STACK.md`.
+Целевая площадка — российский VPS в Москве (`root@147.45.143.20`), тот же сервер, где работают `fazwaz-api` и фото, домен `https://asiaflat.ru`, nginx + systemd (`thainest-web.service`). Vercel не подходит: upstream слушает loopback, а фотографии лежат на локальном диске. Подробности — в `docs/STACK.md`.
+
+Запуск: `npm run deploy` (скрипт `deploy/deploy.sh`). Он проверяет проект, собирает standalone на VPS, сохраняет предыдущую версию в `/srv/thainest-web/app-prev` и перезапускает сервис с health-check и откатом. Секреты остаются в `/etc/thainest-web/web.env`.

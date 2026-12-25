@@ -84,6 +84,37 @@ describe("catalog mapping (no /srv paths leak)", () => {
     expect(JSON.stringify(mapped)).not.toContain("/srv/");
   });
 
+  it("отбрасывает адрес-ошибку парсера", () => {
+    const rawDetail: ApiDetail = {
+      ...rawCard,
+      description: null,
+      land_area: null,
+      floor_number: null,
+      total_floors: null,
+      furnishing: null,
+      construction_year: null,
+      project: "Moana House",
+      min_lease_months: null,
+      pet_policy: "unknown",
+      availability_status: "unknown",
+      availability_date: null,
+      deposit_amount: null,
+      deposit_currency: null,
+      address: "Error:Can't find project description template!",
+      latitude: undefined,
+      longitude: undefined,
+      amenities: [],
+      views: [],
+      project_amenities: [],
+      nearby: [],
+    };
+    expect(mapListingDetail(rawDetail).address).toBeNull();
+    expect(
+      mapListingDetail({ ...rawDetail, address: "  Wiset Rd, Rawai  " })
+        .address,
+    ).toBe("Wiset Rd, Rawai");
+  });
+
   it("маппит фасеты фильтров", () => {
     const raw: RawFiltersResponse = {
       districts: [{ value: 1, label: "Ката", count: 10 }],

@@ -264,7 +264,12 @@ test("в форме заявки есть кнопки Telegram и Max, зате
     name: "Оставить заявку в Telegram",
   });
   await expect(telegram).toBeVisible();
-  await expect(telegram).toHaveAttribute("href", "https://t.me/nztztn");
+  const telegramHref = await telegram.getAttribute("href");
+  expect(telegramHref).toMatch(/^https:\/\/t\.me\/nztztn\?text=/);
+  const telegramText = new URL(telegramHref ?? "").searchParams.get("text");
+  expect(telegramText).toContain("Апартаменты «ThaiNest 1001» в районе Ката");
+  expect(telegramText).toContain("75");
+  expect(telegramText).toContain("₽/мес");
   await expect(telegram).toHaveAttribute("target", "_blank");
   await expect(telegram).toHaveAttribute("rel", "noopener noreferrer");
   await expect(telegram).toHaveCSS("background-color", "rgb(0, 136, 204)");

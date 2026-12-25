@@ -31,12 +31,12 @@ import {
   LEAD_MAX_LABEL,
   LEAD_MESSENGERS_OR_LABEL,
   LEAD_TELEGRAM_LABEL,
-  MANAGER_TELEGRAM_URL,
 } from "@/content/labels";
 import { shouldTrackOnce } from "@/lib/analytics/dedupe";
 import { track, trackUiClick } from "@/lib/analytics/client";
 import { formatDateRange } from "@/lib/dates";
 import { formatMonthlyPrice } from "@/lib/format";
+import { buildManagerTelegramUrl } from "@/lib/telegram";
 import type { SearchFiltersPayload } from "@/lib/search-params";
 import {
   leadFormSchema,
@@ -166,6 +166,11 @@ export function LeadForm({
     }
   };
 
+  const telegramMessage = `Здравствуйте! Интересует «${listingTitle}», ${formatMonthlyPrice(monthlyPrice)}.${
+    checkIn && checkOut ? ` Даты: ${formatDateRange(checkIn, checkOut)}.` : ""
+  } Подскажите, пожалуйста, доступность.`;
+  const telegramUrl = buildManagerTelegramUrl(telegramMessage);
+
   return (
     <ResponsiveSheet open={open} onOpenChange={handleOpenChange}>
       <ResponsiveSheetTrigger
@@ -235,7 +240,7 @@ export function LeadForm({
               <div className="space-y-3">
                 <div className="grid gap-2.5">
                   <a
-                    href={MANAGER_TELEGRAM_URL}
+                    href={telegramUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() =>

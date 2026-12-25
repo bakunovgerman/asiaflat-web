@@ -8,6 +8,7 @@ import { ListingViewTracker } from "@/components/analytics/listing-view-tracker"
 import { TrackedLink } from "@/components/analytics/tracked-link";
 import { PhotoCarousel } from "@/components/catalog/photo-carousel";
 import { LeadForm } from "@/components/detail/lead-form";
+import { LocationMap } from "@/components/detail/location-map";
 import { Badge } from "@/components/ui/badge";
 import {
   AVAILABILITY_LABELS,
@@ -385,6 +386,12 @@ export async function DetailContent({
               </ul>
             </section>
           ) : null}
+
+          <LocationMap
+            latitude={listing.latitude}
+            longitude={listing.longitude}
+            address={listing.address}
+          />
 
           {listing.nearby.length > 0 ? (
             <section

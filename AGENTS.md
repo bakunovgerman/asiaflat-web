@@ -41,6 +41,7 @@ Use the installed `ast-index` **CLI via shell** before `grep`, `glob`, or bulk f
 npm run dev          # development (Turbopack)
 npm run check        # lint + typecheck + unit tests (required before finishing a task)
 npm run build        # production build; run when configs/routes/cache change
+npm run deploy       # deploy to Russian VPS root@147.45.143.20 (https://asiaflat.ru)
 npm run test:e2e     # Playwright (requires npx playwright install chromium)
 npm run gen:api      # regenerate src/lib/api/schema.d.ts from openapi/fazwaz-api.yaml
 npm run sync:api     # copy openapi.yaml from ../fazwaz-backend and regenerate types

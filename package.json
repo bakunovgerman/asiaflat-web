@@ -13,6 +13,7 @@
     "test:e2e": "playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "deploy": "./deploy/deploy.sh",
     "gen:api": "openapi-typescript openapi/fazwaz-api.yaml -o src/lib/api/schema.d.ts",
     "sync:api": "cp ../fazwaz-backend/openapi.yaml openapi/fazwaz-api.yaml && npm run gen:api",
     "check": "npm run lint && npm run typecheck && npm run test",

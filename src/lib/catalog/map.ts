@@ -1,3 +1,5 @@
+import { normalizeCoordinates } from "@/lib/geo";
+
 import type {
   ApiCard,
   ApiDetail,
@@ -59,6 +61,19 @@ export function mapListingCard(raw: ApiCard): ListingCard {
   };
 }
 
+function cleanAddress(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (
+    /^error\b/i.test(trimmed) ||
+    /can't find project description template/i.test(trimmed)
+  ) {
+    return null;
+  }
+  return trimmed;
+}
+
 function mapNearby(raw: ApiDetail["nearby"]): NearbyPlace[] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -75,6 +90,7 @@ function mapNearby(raw: ApiDetail["nearby"]): NearbyPlace[] {
 
 export function mapListingDetail(raw: ApiDetail): ListingDetail {
   const card = mapListingCard(raw);
+  const coords = normalizeCoordinates(raw.latitude, raw.longitude);
   const furnishing =
     raw.furnishing === "fully_furnished" ||
     raw.furnishing === "partly_furnished" ||
@@ -96,9 +112,9 @@ export function mapListingDetail(raw: ApiDetail): ListingDetail {
     availabilityDate: raw.availability_date ?? null,
     depositAmount: raw.deposit_amount ?? null,
     depositCurrency: raw.deposit_currency ?? null,
-    address: raw.address ?? null,
-    latitude: typeof raw.latitude === "number" ? raw.latitude : null,
-    longitude: typeof raw.longitude === "number" ? raw.longitude : null,
+    address: cleanAddress(raw.address),
+    latitude: coords?.latitude ?? null,
+    longitude: coords?.longitude ?? null,
     amenities: Array.isArray(raw.amenities) ? [...raw.amenities] : [],
     views: Array.isArray(raw.views) ? [...raw.views] : [],
     projectAmenities: Array.isArray(raw.project_amenities)
