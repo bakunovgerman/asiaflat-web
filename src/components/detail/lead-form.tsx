@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { cn } from "cn";
+import { CheckCircle2, Loader2, MessageCircle, Send } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Field,
   FieldDescription,
@@ -24,9 +25,16 @@ import {
   ResponsiveSheetTitle,
   ResponsiveSheetTrigger,
 } from "@/components/ui/responsive-sheet";
-import { DATES_HINT, LEAD_CTA_LABEL } from "@/content/labels";
+import {
+  DATES_HINT,
+  LEAD_CTA_LABEL,
+  LEAD_MAX_LABEL,
+  LEAD_MESSENGERS_OR_LABEL,
+  LEAD_TELEGRAM_LABEL,
+  MANAGER_TELEGRAM_URL,
+} from "@/content/labels";
 import { shouldTrackOnce } from "@/lib/analytics/dedupe";
-import { track } from "@/lib/analytics/client";
+import { track, trackUiClick } from "@/lib/analytics/client";
 import { formatDateRange } from "@/lib/dates";
 import { formatMonthlyPrice } from "@/lib/format";
 import type { SearchFiltersPayload } from "@/lib/search-params";
@@ -196,7 +204,7 @@ export function LeadForm({
                 />
               </span>
               <p className="text-base font-semibold">
-                Заявка №{receipt.id} принята, менеджер свяжется с вами.
+                Заявка принята, менеджер свяжется с вами.
               </p>
               <p className="text-sm text-muted-foreground">
                 {receipt.listing_title ?? listingTitle}
@@ -222,6 +230,45 @@ export function LeadForm({
                     Даты: {formatDateRange(checkIn, checkOut)} · {DATES_HINT}.
                   </p>
                 ) : null}
+              </div>
+
+              <div className="space-y-3">
+                <div className="grid gap-2.5">
+                  <a
+                    href={MANAGER_TELEGRAM_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() =>
+                      trackUiClick("messenger_telegram", undefined, unitId)
+                    }
+                    className={cn(
+                      buttonVariants({ variant: "telegram", size: "lg" }),
+                      "h-12 w-full rounded-xl text-base font-bold",
+                    )}
+                  >
+                    <Send className="size-4" aria-hidden="true" />
+                    {LEAD_TELEGRAM_LABEL}
+                  </a>
+                  <Button
+                    type="button"
+                    variant="max"
+                    size="lg"
+                    className="h-12 w-full rounded-xl text-base font-bold"
+                    onClick={() =>
+                      trackUiClick("messenger_max", undefined, unitId)
+                    }
+                  >
+                    <MessageCircle className="size-4" aria-hidden="true" />
+                    {LEAD_MAX_LABEL}
+                  </Button>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="h-px flex-1 bg-border" aria-hidden="true" />
+                  <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                    {LEAD_MESSENGERS_OR_LABEL}
+                  </span>
+                  <span className="h-px flex-1 bg-border" aria-hidden="true" />
+                </div>
               </div>
 
               {serverError ? (

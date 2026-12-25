@@ -7,7 +7,7 @@ import {
   type AreaSlug,
   type PropertyType,
 } from "@/lib/locations";
-import { normalizeAiResponse } from "./schema";
+import { buildAiRecognized, normalizeAiResponse } from "./schema";
 import { mergeAiSearch } from "./merge";
 import {
   buildListingsQuery,
@@ -30,7 +30,51 @@ describe("AI response normalization", () => {
     expect(result.checkOut).toBe("2027-02-04");
     expect(result.unsupportedConditions).toEqual([]);
     expect(result.notices).toEqual([]);
+    expect(result.noticeCodes).toEqual([]);
+    expect(result.currency).toBe("RUB");
     expect(result.touched).toBe(true);
+  });
+
+  it("возвращает нормализованный разбор для аналитики без null и мусора", () => {
+    const normalized = normalizeAiResponse(
+      {
+        property_types: ["apartment", "condo"],
+        bedrooms: [2],
+        areas_primary: ["kata"],
+        areas_fallback: ["patong"],
+        excluded_areas: ["patong"],
+        price_max: 200000,
+        currency: "RUB",
+        check_in: "2027-01-05",
+        check_out: "2027-02-04",
+      },
+      { today: "2026-12-24" },
+    );
+    expect(buildAiRecognized(normalized)).toEqual({
+      property_types: ["apartment", "condo"],
+      bedrooms: [2],
+      areas_primary: ["kata"],
+      areas_fallback: ["patong"],
+      excluded_areas: ["patong"],
+      price_max: 200000,
+      currency: "RUB",
+      check_in: "2027-01-05",
+      check_out: "2027-02-04",
+    });
+
+    const cleared = normalizeAiResponse(
+      {
+        property_types: null,
+        areas_primary: [],
+        areas_fallback: null,
+        price_max: null,
+        check_in: null,
+        check_out: null,
+        currency: null,
+      },
+      { today: "2026-12-24" },
+    );
+    expect(buildAiRecognized(cleared)).toBeUndefined();
   });
 
   it("не ломается на мусоре и инъекциях", () => {
@@ -88,6 +132,7 @@ describe("AI response normalization", () => {
     expect(past.checkIn).toBeUndefined();
     expect(past.checkOut).toBeUndefined();
     expect(past.notices).toContain("Даты в прошлом не применены.");
+    expect(past.noticeCodes).toEqual(["dates_past"]);
 
     const order = normalizeAiResponse(
       { check_in: "2027-01-10", check_out: "2027-01-09" },
@@ -95,6 +140,7 @@ describe("AI response normalization", () => {
     );
     expect(order.checkIn).toBeUndefined();
     expect(order.notices.join(" ")).toContain("выезд должен быть позже");
+    expect(order.noticeCodes).toEqual(["dates_order"]);
   });
 
   it("распознаёт русские названия районов и псевдонимы в ответе модели", () => {
@@ -105,11 +151,7 @@ describe("AI response normalization", () => {
       },
       { today: "2026-12-24" },
     );
-    expect(result.areasPrimary).toEqual([
-      "rawai",
-      "ko-kaew",
-      "cherngtalay",
-    ]);
+    expect(result.areasPrimary).toEqual(["rawai", "ko-kaew", "cherngtalay"]);
     expect(result.excludedAreas).toEqual(["thalang"]);
     expect(result.unsupportedConditions).toEqual([]);
   });
@@ -166,6 +208,7 @@ describe("AI response normalization", () => {
     expect(onlyIn.notices).toContain(
       "Указан только заезд — нужны обе даты, даты не применены.",
     );
+    expect(onlyIn.noticeCodes).toEqual(["dates_only_check_in"]);
 
     const onlyOut = normalizeAiResponse(
       { check_out: "2027-01-20" },
@@ -176,6 +219,7 @@ describe("AI response normalization", () => {
     expect(onlyOut.notices).toContain(
       "Указан только выезд — нужны обе даты, даты не применены.",
     );
+    expect(onlyOut.noticeCodes).toEqual(["dates_only_check_out"]);
 
     const invalid = normalizeAiResponse(
       { check_in: "2027-02-31", check_out: "2027-03-10" },
@@ -186,6 +230,7 @@ describe("AI response normalization", () => {
     expect(invalid.notices).toContain(
       "Даты из запроса не распознаны и не применены.",
     );
+    expect(invalid.noticeCodes).toEqual(["dates_unrecognized"]);
   });
 
   it("не применяет бюджет в другой валюте и положительные нецелые цены", () => {
@@ -196,6 +241,8 @@ describe("AI response normalization", () => {
     expect(result.priceMin).toBeUndefined();
     expect(result.priceMax).toBeUndefined();
     expect(result.notices.join(" ")).toContain("не в рублях");
+    expect(result.noticeCodes).toEqual(["budget_non_rub"]);
+    expect(result.currency).toBe("USD");
     expect(result.touched).toBe(true);
 
     const onlyCurrency = normalizeAiResponse(
@@ -206,6 +253,7 @@ describe("AI response normalization", () => {
     expect(onlyCurrency.notices).toContain(
       "Бюджет указан не в рублях — цена не применена.",
     );
+    expect(onlyCurrency.noticeCodes).toEqual(["budget_non_rub"]);
   });
 });
 
@@ -251,6 +299,44 @@ describe("AI merge with current filters", () => {
       "apartment",
       "condo",
     ]);
+    expect(merged.appliedFields).toEqual([
+      "subdistrict_ids",
+      "property_types",
+      "price_max",
+      "check_in",
+      "check_out",
+      "fallback",
+    ]);
+    expect(merged.noticeCodes).toEqual([]);
+  });
+
+  it("отдаёт только реально изменённые измерения и коды уведомлений", () => {
+    const current = parseCatalogSearchParams(
+      { area: "kata", price_min: "50000" },
+      { today: "2026-12-24", resolveArea: resolveAreaSlug },
+    ).filters;
+    const merged = mergeAiSearch(
+      current,
+      normalizeAiResponse(
+        { areas_primary: ["kata"], bedrooms: [2] },
+        { today: "2026-12-24" },
+      ),
+    );
+    expect(merged.appliedFields).toEqual(["bedroom_counts"]);
+    expect(merged.noticeCodes).toEqual([]);
+
+    const noAreas = mergeAiSearch(
+      parseCatalogSearchParams(
+        { fallback: "patong" },
+        { today: "2026-12-24", resolveArea: resolveAreaSlug },
+      ).filters,
+      normalizeAiResponse(
+        { areas_primary: [], excluded_areas: ["patong"] },
+        { today: "2026-12-24" },
+      ),
+    );
+    expect(noAreas.noticeCodes).toEqual(["excluded_all_areas"]);
+    expect(noAreas.filters.fallback).toBeUndefined();
   });
 
   it("/catalog?area=kata + «до 80 тысяч» сохраняет район и добавляет price_max", () => {

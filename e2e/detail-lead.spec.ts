@@ -47,7 +47,7 @@ test("карточка: данные, галерея /media, CTA и успешн
   await dialog.getByRole("button", { name: "Отправить заявку" }).click();
 
   await expect(dialog.getByRole("status")).toContainText(
-    /Заявка №1 принята, менеджер свяжется/,
+    /Заявка принята, менеджер свяжется/,
   );
 
   const entries = await waitForLog(request, (log) =>
@@ -101,7 +101,7 @@ test("карточка: данные, галерея /media, CTA и успешн
   await dialog2.getByLabel("Имя").fill("Пётр");
   await dialog2.getByLabel("Телефон").fill("+7 999 222-33-44");
   await dialog2.getByRole("button", { name: "Отправить заявку" }).click();
-  await expect(dialog2.getByRole("status")).toContainText(/Заявка №2 принята/);
+  await expect(dialog2.getByRole("status")).toContainText(/Заявка принята/);
 
   await expect
     .poll(async () => {
@@ -172,7 +172,7 @@ test("ошибка заявки сохраняет поля и повторяе�
   await nameInput.fill("Иван");
   await dialog.getByRole("button", { name: "Отправить заявку" }).click();
   await expect(dialog.getByRole("status")).toContainText(
-    /Заявка №1 принята, менеджер свяжется/,
+    /Заявка принята, менеджер свяжется/,
   );
 
   entries = await getStubLog(request);
@@ -201,7 +201,7 @@ test("форма отправляет необязательный Telegram и �
   await dialog.getByRole("button", { name: "Отправить заявку" }).click();
 
   await expect(dialog.getByRole("status")).toContainText(
-    /Заявка №1 принята, менеджер свяжется/,
+    /Заявка принята, менеджер свяжется/,
   );
 
   const entries = await waitForLog(request, (log) =>
@@ -251,6 +251,34 @@ test("стаб backend валидирует telegram_contact и учитывае
   });
   expect(changed.status()).toBe(409);
   expect((await changed.json()).error.code).toBe("submission_conflict");
+});
+
+test("в форме заявки есть кнопки Telegram и Max, затем «или» и поля", async ({
+  page,
+}) => {
+  await page.goto("/catalog/1001");
+  await page.getByRole("button", { name: "Уточнить доступность" }).click();
+  const dialog = page.getByRole("dialog");
+
+  const telegram = dialog.getByRole("link", {
+    name: "Оставить заявку в Telegram",
+  });
+  await expect(telegram).toBeVisible();
+  await expect(telegram).toHaveAttribute("href", "https://t.me/nztztn");
+  await expect(telegram).toHaveAttribute("target", "_blank");
+  await expect(telegram).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(telegram).toHaveCSS("background-color", "rgb(0, 136, 204)");
+
+  const max = dialog.getByRole("button", { name: "Оставить заявку в Max" });
+  await expect(max).toBeVisible();
+  await expect(max).toHaveCSS("background-image", /linear-gradient/);
+  await max.click();
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/\/catalog\/1001$/);
+
+  await expect(dialog.getByText("или", { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Имя")).toBeVisible();
+  await expect(dialog.getByLabel("Телефон")).toBeVisible();
 });
 
 test("404 карточки → страница not found", async ({ page }) => {

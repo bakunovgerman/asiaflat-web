@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { searchWithDeepSeek, DeepSeekError } from "@/lib/ai/deepseek";
 import { mergeAiSearch } from "@/lib/ai/merge";
 import { aiSearchRequestSchema, parseAiCurrentFilters } from "@/lib/ai/request";
-import type { AiSearchOutcome } from "@/lib/ai/schema";
+import { buildAiRecognized, type AiSearchOutcome } from "@/lib/ai/schema";
 import { phuketToday } from "@/lib/dates";
 import {
   clientIpFromHeaders,
@@ -74,6 +74,8 @@ export async function POST(request: Request) {
         notices: [
           "Не удалось выделить конкретные условия. Попробуйте описать иначе или используйте фильтры.",
         ],
+        ai_notice_codes: ["no_conditions"],
+        ai_applied: [],
         unsupported_conditions: [],
       });
     }
@@ -90,12 +92,16 @@ export async function POST(request: Request) {
     } else {
       outcome = "partial";
     }
+    const recognized = buildAiRecognized(normalized);
 
     return NextResponse.json({
       ok: true,
       outcome,
       filters: merged.filters,
       notices: merged.notices,
+      ai_notice_codes: merged.noticeCodes,
+      ai_applied: merged.appliedFields,
+      ...(recognized ? { ai_recognized: recognized } : {}),
       unsupported_conditions: normalized.unsupportedConditions,
     });
   } catch (error) {

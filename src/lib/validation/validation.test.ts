@@ -231,6 +231,148 @@ describe("analytics validation & cookies", () => {
     ).toBe(false);
   });
 
+  it("валидирует новые поля веб-аналитики (ИИ-разбор, состояние каталога, ui_click)", () => {
+    const baseSearch = {
+      event_id: "a".repeat(32),
+      event_type: "search",
+      search_mode: "manual",
+      filters: { subdistrict_ids: [5], sort: "price_asc" },
+      check_in: "2027-01-05",
+      check_out: "2027-02-04",
+      fallback: "patong",
+      page: 2,
+      page_size: 20,
+    };
+    expect(eventSubmissionSchema.safeParse({ event: baseSearch }).success).toBe(
+      true,
+    );
+    expect(
+      eventSubmissionSchema.safeParse({
+        event: { ...baseSearch, check_out: "2027-01-04" },
+      }).success,
+    ).toBe(false);
+    expect(
+      eventSubmissionSchema.safeParse({
+        event: { ...baseSearch, ai_applied: ["price_max"] },
+      }).success,
+    ).toBe(false);
+
+    const aiEvent = {
+      event_id: "b".repeat(32),
+      event_type: "ai_search",
+      ai_outcome: "partial",
+      filters: { price_max: 200000 },
+      check_in: "2027-01-05",
+      check_out: "2027-02-04",
+      fallback: "patong",
+      page: 1,
+      page_size: 20,
+      ai_recognized: {
+        property_types: ["apartment", "condo"],
+        bedrooms: [1],
+        areas_primary: ["kata"],
+        areas_fallback: ["patong"],
+        excluded_areas: ["patong"],
+        price_max: 200000,
+        currency: "RUB",
+        check_in: "2027-01-05",
+        check_out: "2027-02-04",
+      },
+      ai_applied: ["subdistrict_ids", "price_max"],
+      ai_unsupported_conditions: ["вид на море"],
+      ai_notice_codes: ["dates_past"],
+    };
+    expect(eventSubmissionSchema.safeParse({ event: aiEvent }).success).toBe(
+      true,
+    );
+    expect(
+      eventSubmissionSchema.safeParse({
+        event: { ...aiEvent, ai_error_code: "network" },
+      }).success,
+    ).toBe(false);
+    expect(
+      eventSubmissionSchema.safeParse({
+        event: { ...aiEvent, ai_outcome: "failed", ai_applied: ["price_max"] },
+      }).success,
+    ).toBe(false);
+    expect(
+      eventSubmissionSchema.safeParse({
+        event: { ...aiEvent, ai_outcome: "failed", ai_applied: [] },
+      }).success,
+    ).toBe(true);
+    expect(
+      eventSubmissionSchema.safeParse({
+        event: { ...aiEvent, ai_recognized: { unknown: true } },
+      }).success,
+    ).toBe(false);
+    expect(
+      eventSubmissionSchema.safeParse({
+        event: { ...aiEvent, ui_element: "listing_card" },
+      }).success,
+    ).toBe(false);
+
+    expect(
+      eventSubmissionSchema.safeParse({
+        event: {
+          event_id: "c".repeat(32),
+          event_type: "ui_click",
+          ui_element: "messenger_telegram",
+          unit_id: 1001,
+          ui_detail: "sort=price_desc",
+        },
+      }).success,
+    ).toBe(true);
+    expect(
+      eventSubmissionSchema.safeParse({
+        event: {
+          event_id: "c".repeat(32),
+          event_type: "ui_click",
+          ui_detail: "sort=price_desc",
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      eventSubmissionSchema.safeParse({
+        event: {
+          event_id: "c".repeat(32),
+          event_type: "ui_click",
+          ui_element: "listing_card",
+          filters: { price_max: 1 },
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      eventSubmissionSchema.safeParse({
+        event: {
+          event_id: "c".repeat(32),
+          event_type: "ui_click",
+          ui_element: "listing_card",
+          ui_detail: "плохой detail",
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      eventSubmissionSchema.safeParse({
+        event: {
+          event_id: "d".repeat(32),
+          event_type: "listing_open",
+          unit_id: 1,
+          page: 1,
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      eventSubmissionSchema.safeParse({
+        event: {
+          event_id: "e".repeat(32),
+          event_type: "request_submitted",
+          request_id: 1,
+          ai_notice_codes: ["dates_past"],
+        },
+      }).success,
+    ).toBe(false);
+  });
+
   it("first-touch атрибуция сохраняется и читается из cookie", () => {
     const attr = buildFirstTouchAttribution(
       "/catalog",

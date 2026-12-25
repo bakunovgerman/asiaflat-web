@@ -69,6 +69,55 @@ describe("analytics client helpers", () => {
       "result_count",
       "search_mode",
     ]);
+
+    const extended = buildEventRequest(
+      {
+        event_type: "ai_search",
+        ai_outcome: "partial",
+        filters: { price_max: 80000 },
+        check_in: "2027-01-05",
+        check_out: "2027-02-04",
+        fallback: "patong",
+        page: 1,
+        page_size: 20,
+        ai_recognized: { areas_primary: ["kata"], price_max: 80000 },
+        ai_applied: ["subdistrict_ids", "price_max"],
+        ai_unsupported_conditions: ["вид на море"],
+        ai_notice_codes: ["dates_past"],
+      },
+      id,
+      "/catalog",
+    );
+    expect(extended.event).toMatchObject({
+      event_type: "ai_search",
+      ai_outcome: "partial",
+      check_in: "2027-01-05",
+      check_out: "2027-02-04",
+      fallback: "patong",
+      page: 1,
+      page_size: 20,
+      ai_applied: ["subdistrict_ids", "price_max"],
+      ai_unsupported_conditions: ["вид на море"],
+      ai_notice_codes: ["dates_past"],
+    });
+    expect(JSON.stringify(extended.event)).not.toContain("phone");
+
+    const click = buildEventRequest(
+      {
+        event_type: "ui_click",
+        ui_element: "messenger_telegram",
+        unit_id: 1001,
+        ui_detail: "sort=price_desc",
+      },
+      id,
+      "/catalog/1001",
+    );
+    expect(click.event).toMatchObject({
+      event_type: "ui_click",
+      ui_element: "messenger_telegram",
+      unit_id: 1001,
+      ui_detail: "sort=price_desc",
+    });
   });
 
   it("dedupe подавляет повтор в пределах TTL", () => {

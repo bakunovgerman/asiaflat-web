@@ -3,7 +3,7 @@ info:
   title: Phuket rental catalog API
   version: 1.0.0
   description: >-
-    API для Telegram-бота на том же VPS. Все цены в RUB, фото — локальные абсолютные пути.
+    API для Telegram-бота и сайта на том же VPS. Все цены в RUB, фото — локальные абсолютные пути.
     Каталог доступен только для чтения. JSON body ограничен 16 КиБ. Неизвестные,
     пустые и повторяющиеся query-параметры отклоняются, кроме повторов bedrooms и property_type. Неизвестный маршрут даёт 404,
     неподдерживаемый метод — 405 с Allow; ошибки имеют общий JSON формат.
@@ -24,6 +24,96 @@ paths:
                 properties:
                   status: {type: string, const: ok}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /media/{unit_id}/{idx}:
+    get:
+      operationId: getMedia
+      summary: Публичная отдача фотографии объявления
+      description: >-
+        Находит фото по unit_id и idx (photos.idx, не позиция в массиве) и отдаёт файл из
+        FAZWAZ_IMAGES_ROOT + rel_path. Путь проверяется на выход за каталог, включая symlink.
+        Поддерживает HEAD и If-None-Match с 304. Для ошибок Cache-Control no-store; для файла —
+        public, max-age=86400, stale-while-revalidate=604800.
+      parameters:
+        - name: unit_id
+          in: path
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+        - name: idx
+          in: path
+          required: true
+          schema: {type: integer, format: int64, minimum: 0}
+      responses:
+        '200':
+          description: Файл фотографии
+          headers:
+            Content-Type: {schema: {type: string}}
+            Content-Length: {schema: {type: integer, minimum: 0}}
+            ETag: {schema: {type: string}}
+            Cache-Control: {schema: {type: string}}
+            X-Content-Type-Options: {schema: {type: string, const: nosniff}}
+          content:
+            image/webp:
+              schema: {type: string, format: binary}
+            'image/*':
+              schema: {type: string, format: binary}
+        '304':
+          description: Файл не изменился по If-None-Match
+          headers:
+            ETag: {schema: {type: string}}
+            Cache-Control: {schema: {type: string}}
+        '400':
+          description: Некорректные unit_id, idx или query-параметры (invalid_media_id / invalid_parameters)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '404':
+          description: Запись или файл отсутствуют (media_not_found)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '405':
+          description: Метод не поддерживается
+          headers:
+            Allow:
+              schema: {type: string}
+              example: GET, HEAD
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+        '500': {$ref: '#/components/responses/Internal'}
+    head:
+      operationId: headMedia
+      summary: Заголовки фотографии без тела ответа
+      parameters:
+        - name: unit_id
+          in: path
+          required: true
+          schema: {type: integer, format: int64, minimum: 1}
+        - name: idx
+          in: path
+          required: true
+          schema: {type: integer, format: int64, minimum: 0}
+      responses:
+        '200':
+          description: Заголовки файла (Content-Type, Content-Length, ETag, Cache-Control, X-Content-Type-Options)
+        '304': {description: Файл не изменился по If-None-Match}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404':
+          description: Запись или файл отсутствуют (media_not_found)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '405':
+          description: Метод не поддерживается
+          headers:
+            Allow:
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+        '500': {$ref: '#/components/responses/Internal'}
   /api/v1/listings:
     get:
       operationId: listListings
@@ -245,6 +335,80 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '503': {$ref: '#/components/responses/Unavailable'}
         '500': {$ref: '#/components/responses/Internal'}
+  /api/v1/web/requests:
+    post:
+      operationId: saveWebRentalRequest
+      summary: Сохранить заявку с сайта без Telegram-клиента
+      description: >-
+        Создаёт заявку с source_channel='web', snapshot объявления из каталога и задания
+        request_notifications для manager_ids в одной транзакции. Повтор тех же данных с тем же
+        submission_key возвращает прежнюю квитанцию с кодом 200; изменённые данные с тем же ключом
+        дают 409. Дата заезда проверяется по календарю Пхукета только при первой записи.
+        Пустые или отсутствующие filters сохраняются как {}. Опциональный telegram_contact после trim
+        сохраняется для веб-заявки (пустая строка = отсутствие поля); для Telegram-заявок поле не
+        используется. При настроенном SMTP (FAZWAZ_SMTP_ADDR и FAZWAZ_SMTP_FROM) новая веб-заявка
+        в той же транзакции ставит письмо в request_emails; повтор не создаёт новое письмо, а
+        изменённый telegram_contact с тем же submission_key даёт 409. Ошибки SMTP не влияют на ответ
+        API: письмо доставляется фоновым воркером с повторами.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WebRentalRequest'}
+      responses:
+        '200':
+          description: Номер заявки и сохранённый snapshot объекта
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RequestReceipt'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: submission_key уже использован с другими данными
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+        '500': {$ref: '#/components/responses/Internal'}
+  /api/v1/web/events:
+    post:
+      operationId: recordWebEvent
+      summary: Сохранить анонимное событие веб-аналитики
+      description: >-
+        Создаёт веб-сессию при первом событии с атрибуцией первого визита; следующие события
+        обновляют last_seen_at_ns и не перезаписывают landing_path/referrer/utm/yclid.
+        Повтор (session_id, event_id) возвращает исходное событие с кодом 200. Сырые поисковые
+        фразы, имена, телефоны, точные адреса и другие ПДн не принимаются. Для ai_search при этом
+        принимаются нормализованный разбор запроса (ai_recognized), список применённых измерений
+        (ai_applied), нераспознанные условия (ai_unsupported_conditions), коды уведомлений
+        (ai_notice_codes) и код ошибки (ai_error_code).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WebEventRequest'}
+      responses:
+        '201':
+          description: Новое событие
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [event]
+                properties:
+                  event: {$ref: '#/components/schemas/WebEventResult'}
+        '200':
+          description: Повтор event_id в сессии возвращает исходное событие
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [event]
+                properties:
+                  event: {$ref: '#/components/schemas/WebEventResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+        '500': {$ref: '#/components/responses/Internal'}
   /api/v1/notifications/next:
     get:
       summary: Получить следующее готовое задание для единственного экземпляра бота
@@ -262,7 +426,7 @@ paths:
                       id: {type: integer, format: int64, minimum: 1}
                       recipient_id: {type: integer, format: int64, minimum: 1}
                       attempts: {type: integer, minimum: 0}
-                      request: {$ref: '#/components/schemas/RentalRequest'}
+                      request: {$ref: '#/components/schemas/NotificationRequest'}
                       receipt: {$ref: '#/components/schemas/RequestReceipt'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/v1/notifications/{id}:
@@ -349,7 +513,7 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     NotFound:
-      description: Объявление или клиент не найден
+      description: Объявление, клиент или медиафайл не найден
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
@@ -456,6 +620,246 @@ components:
         check_in: {type: string, format: date}
         check_out: {type: string, format: date, description: Позже даты заезда}
         rental_term: {type: string, minLength: 1, maxLength: 120}
+    WebRentalRequest:
+      type: object
+      additionalProperties: false
+      required: [name, phone, unit_id, submission_key, manager_ids]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: После trim от 1 до 256 рун
+        phone: {type: string, pattern: '^\+?[0-9]{5,20}$'}
+        unit_id: {type: integer, format: int64, minimum: 1}
+        submission_key: {type: string, pattern: '^[a-f0-9]{32}$'}
+        manager_ids:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {type: integer, format: int64, minimum: 1}
+        check_in: {type: string, format: date}
+        check_out: {type: string, format: date, description: Только вместе с check_in; позже check_in}
+        telegram_contact:
+          type: string
+          maxLength: 256
+          pattern: '^(?:@?[A-Za-z0-9_]{5,32}|(?:https?://)?(?:t\.me|telegram\.me)/[A-Za-z0-9_+/-]+)$'
+          description: >-
+            Необязательный Telegram-контакт для веб-заявки: @username (5–32 символа) или ссылка
+            t.me/… / telegram.me/…. После trim пустая строка трактуется как отсутствие поля; невалидный
+            формат или длина больше 256 рун дают 400 invalid_body.
+        filters: {$ref: '#/components/schemas/SearchFilters'}
+    AIRecognized:
+      type: object
+      additionalProperties: false
+      description: >-
+        Нормализованный разбор ИИ-запроса до merge с фильтрами. Никаких сырых поисковых фраз и ПДн.
+        Все массивы содержат уникальные значения; check_in/check_out задаются только парой.
+      properties:
+        property_types:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items: {$ref: '#/components/schemas/PropertyType'}
+        bedrooms:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items: {type: integer, minimum: 0, maximum: 20}
+        areas_primary:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items: {type: string, pattern: '^[a-z0-9-]{1,64}$'}
+        areas_fallback:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          description: Допускается только slug patong.
+          items: {type: string, enum: [patong]}
+        excluded_areas:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items: {type: string, pattern: '^[a-z0-9-]{1,64}$'}
+        price_min: {type: integer, format: int64, minimum: 1, maximum: 1000000000000}
+        price_max: {type: integer, format: int64, minimum: 1, maximum: 1000000000000}
+        currency: {type: string, pattern: '^[A-Z]{3,8}$'}
+        check_in: {type: string, format: date}
+        check_out: {type: string, format: date, description: Только вместе с check_in; позже check_in}
+    AIApplied:
+      type: array
+      maxItems: 10
+      uniqueItems: true
+      items:
+        type: string
+        enum: [subdistrict_ids, property_types, bedroom_counts, price_min, price_max, check_in, check_out, fallback]
+    AINoticeCodes:
+      type: array
+      maxItems: 10
+      uniqueItems: true
+      items:
+        type: string
+        enum:
+          - budget_non_rub
+          - price_min_gt_max
+          - dates_unrecognized
+          - dates_only_check_in
+          - dates_only_check_out
+          - dates_past
+          - dates_order
+          - excluded_all_areas
+          - no_conditions
+    AIErrorCode:
+      type: string
+      enum: [invalid_request, rate_limited, ai_invalid_response, ai_unavailable, forbidden, network]
+    UIElement:
+      type: string
+      enum:
+        - listing_card
+        - listing_back
+        - messenger_telegram
+        - messenger_max
+        - filter_open
+        - filter_apply
+        - filter_reset
+        - chip_remove
+        - sort_change
+        - pagination
+        - carousel_next
+        - carousel_prev
+        - header_logo
+        - header_catalog
+    NotificationRequest:
+      type: object
+      additionalProperties: false
+      required: [source_channel, submission_key, filters]
+      description: Заявка в очереди уведомлений; для Telegram сохраняются прежние поля и добавляется source_channel=telegram
+      oneOf:
+        - required: [telegram_user_id]
+          properties:
+            source_channel: {const: telegram}
+        - required: [unit_id, name, phone]
+          properties:
+            source_channel: {const: web}
+          not: {required: [telegram_user_id]}
+      properties:
+        source_channel: {type: string, enum: [telegram, web]}
+        submission_key: {type: string, pattern: '^[a-f0-9]{32}$'}
+        unit_id: {type: integer, format: int64, minimum: 1}
+        telegram_user_id: {type: integer, format: int64, minimum: 1}
+        username: {type: string, maxLength: 256}
+        first_name: {type: string, maxLength: 256}
+        last_name: {type: string, maxLength: 256}
+        name: {type: string, maxLength: 256}
+        phone: {type: string, pattern: '^\+?[0-9]{5,20}$'}
+        filters: {$ref: '#/components/schemas/SearchFilters'}
+        check_in: {type: string, format: date}
+        check_out: {type: string, format: date}
+        rental_term: {type: string, minLength: 1, maxLength: 120}
+        telegram_contact:
+          type: string
+          maxLength: 256
+          pattern: '^(?:@?[A-Za-z0-9_]{5,32}|(?:https?://)?(?:t\.me|telegram\.me)/[A-Za-z0-9_+/-]+)$'
+          description: >-
+            Необязательный Telegram-контакт веб-заявки (только для source_channel=web, при наличии
+            непустого значения); для Telegram-заявок отсутствует.
+    WebSession:
+      type: object
+      additionalProperties: false
+      properties:
+        landing_path:
+          type: string
+          maxLength: 512
+          description: Обязателен при создании новой сессии; при повторе не перезаписывает first-touch
+        referrer: {type: string, maxLength: 2048}
+        utm_source: {type: string, maxLength: 256}
+        utm_medium: {type: string, maxLength: 256}
+        utm_campaign: {type: string, maxLength: 256}
+        utm_term: {type: string, maxLength: 256}
+        utm_content: {type: string, maxLength: 256}
+        yclid: {type: string, maxLength: 256}
+    WebAnalyticsEvent:
+      type: object
+      additionalProperties: false
+      required: [event_id, event_type]
+      description: >-
+        page_path общий опциональный ≤512. Для search обязателен search_mode (manual|ai|deeplink),
+        опциональны filters, result_count, check_in, check_out, fallback, page, page_size; ai_* и
+        ui_* поля запрещены. Для ai_search обязателен ai_outcome (applied|partial|failed),
+        опциональны filters, check_in, check_out, fallback, page, page_size, ai_recognized,
+        ai_applied, ai_unsupported_conditions, ai_notice_codes и ai_error_code (только при failed;
+        при failed ai_applied отсутствует или пуст); ui_* поля запрещены. Для ui_click обязателен
+        ui_element, опциональны ui_detail и unit_id > 0; request_id, result_count, search_mode,
+        ai_outcome, filters, check_in, check_out, fallback, page, page_size и ai_* поля запрещены.
+        Для listing_open и contact_manager обязателен unit_id > 0; для request_submitted обязателен
+        request_id > 0 и опционален unit_id > 0. Для listing_open, contact_manager и
+        request_submitted новые поля этой схемы запрещены. check_in/check_out задаются только парой
+        (YYYY-MM-DD, check_out > check_in). Лишние и неизвестные поля отклоняются с 400.
+      properties:
+        event_id: {type: string, pattern: '^[a-f0-9]{32}$'}
+        event_type:
+          type: string
+          enum: [search, ai_search, listing_open, contact_manager, request_submitted, ui_click]
+        page_path: {type: string, maxLength: 512}
+        unit_id: {type: integer, format: int64, minimum: 1}
+        request_id: {type: integer, format: int64, minimum: 1}
+        result_count: {type: integer, minimum: 0}
+        search_mode: {type: string, enum: [manual, ai, deeplink]}
+        ai_outcome: {type: string, enum: [applied, partial, failed]}
+        filters: {$ref: '#/components/schemas/SearchFilters'}
+        check_in: {type: string, format: date, description: Только для search и ai_search; вместе с check_out, раньше check_out}
+        check_out: {type: string, format: date, description: Только для search и ai_search; вместе с check_in, позже check_in}
+        fallback: {type: string, enum: [patong], description: Только для search и ai_search}
+        page: {type: integer, minimum: 1, maximum: 1000000, description: Только для search и ai_search}
+        page_size: {type: integer, minimum: 1, maximum: 100, description: Только для search и ai_search}
+        ai_recognized:
+          $ref: '#/components/schemas/AIRecognized'
+          description: >-
+            Только для ai_search. Нормализованный разбор модели до merge с filters; null запрещён,
+            пустой объект {} допустим. Неизвестные поля запрещены. Сырая фраза не принимается.
+        ai_applied:
+          $ref: '#/components/schemas/AIApplied'
+          description: Только для ai_search; измерения, реально изменённые ИИ в итоговых filters.
+        ai_unsupported_conditions:
+          type: array
+          maxItems: 10
+          description: >-
+            Только для ai_search. Условия, которые не удалось применить: после trim непустые,
+            валидный UTF-8, ≤200 рун, без управляющих символов, дубликаты после trim запрещены.
+          items: {type: string, minLength: 1, maxLength: 200}
+        ai_notice_codes:
+          $ref: '#/components/schemas/AINoticeCodes'
+          description: Только для ai_search.
+        ai_error_code:
+          $ref: '#/components/schemas/AIErrorCode'
+          description: Только для ai_search и только при ai_outcome=failed.
+        ui_element:
+          $ref: '#/components/schemas/UIElement'
+          description: Только для ui_click; обязательное поле.
+        ui_detail:
+          type: string
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_.:=,-]{1,64}$'
+          description: Только для ui_click; опциональная деталь, например sort=price_desc, page=2, chip=area:kata.
+    WebEventRequest:
+      type: object
+      additionalProperties: false
+      required: [session_key, session, event]
+      properties:
+        session_key: {type: string, pattern: '^[a-f0-9]{32}$'}
+        session: {$ref: '#/components/schemas/WebSession'}
+        event: {$ref: '#/components/schemas/WebAnalyticsEvent'}
+    WebEventResult:
+      type: object
+      required: [id, session_id, event_type, occurred_at]
+      properties:
+        id: {type: integer, format: int64, minimum: 1}
+        session_id: {type: integer, format: int64, minimum: 1}
+        event_type:
+          type: string
+          enum: [search, ai_search, listing_open, contact_manager, request_submitted, ui_click]
+        occurred_at: {type: string, format: date-time, description: Серверное время UTC, RFC3339Nano}
     Card:
       type: object
       required: [unit_id, title, property_type, property_type_label, price, currency, district_id, district, subdistrict_id, subdistrict, bedrooms, bathrooms, floor_area, photo_count, photos]

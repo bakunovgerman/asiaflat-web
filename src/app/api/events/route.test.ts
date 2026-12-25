@@ -132,6 +132,71 @@ describe("POST /api/events", () => {
     expect(sent.event).not.toHaveProperty("filters");
   });
 
+  it("пропускает ui_click и расширенный ai_search в payload backend", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ event: { id: 3 } }), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    const response = await POST(
+      makeRequest({
+        event: {
+          event_id: "f".repeat(32),
+          event_type: "ui_click",
+          ui_element: "messenger_telegram",
+          unit_id: 1001,
+        },
+      }),
+    );
+    expect(response.status).toBe(201);
+    const sent = JSON.parse(
+      String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body),
+    ) as { event: Record<string, unknown> };
+    expect(sent.event).toMatchObject({
+      event_type: "ui_click",
+      ui_element: "messenger_telegram",
+      unit_id: 1001,
+    });
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ event: { id: 4 } }), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    const aiResponse = await POST(
+      makeRequest({
+        event: {
+          event_id: "1".repeat(32),
+          event_type: "ai_search",
+          ai_outcome: "partial",
+          ai_recognized: { areas_primary: ["kata"], price_max: 80000 },
+          ai_applied: ["subdistrict_ids", "price_max"],
+          ai_notice_codes: ["dates_past"],
+          check_in: "2027-01-05",
+          check_out: "2027-02-04",
+          page: 1,
+          page_size: 20,
+        },
+      }),
+    );
+    expect(aiResponse.status).toBe(201);
+    const aiSent = JSON.parse(
+      String((fetchMock.mock.calls[1] as [string, RequestInit])[1].body),
+    ) as { event: Record<string, unknown> };
+    expect(aiSent.event).toMatchObject({
+      event_type: "ai_search",
+      ai_outcome: "partial",
+      check_in: "2027-01-05",
+      check_out: "2027-02-04",
+      page: 1,
+      page_size: 20,
+      ai_applied: ["subdistrict_ids", "price_max"],
+      ai_notice_codes: ["dates_past"],
+    });
+  });
+
   it("отклоняет ПДн/лишние поля и чужой Origin без вызова backend", async () => {
     const withPii = await POST(
       makeRequest({ event: { ...event, phone: "+79990000000" } }),

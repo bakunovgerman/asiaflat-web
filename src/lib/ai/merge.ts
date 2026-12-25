@@ -3,6 +3,7 @@ import {
   normalizeCatalogFilters,
   type CatalogFilters,
 } from "@/lib/search-params";
+import type { AiAppliedField, AiNoticeCode } from "@/lib/validation/events";
 
 import type { NormalizedAiSearch } from "./schema";
 
@@ -11,7 +12,20 @@ export interface MergeAiResult {
   changed: boolean;
   /** Есть ли применённые изменения измерений. */
   applied: boolean;
+  /** Измерения, реально изменённые относительно текущих фильтров. */
+  appliedFields: AiAppliedField[];
   notices: string[];
+  noticeCodes: AiNoticeCode[];
+}
+
+function addNotice(
+  notices: string[],
+  noticeCodes: AiNoticeCode[],
+  code: AiNoticeCode,
+  message: string,
+): void {
+  notices.push(message);
+  if (!noticeCodes.includes(code)) noticeCodes.push(code);
 }
 
 /**
@@ -28,6 +42,7 @@ export function mergeAiSearch(
   const base = normalizeCatalogFilters(current);
   const next: CatalogFilters = { ...base };
   const notices = [...ai.notices];
+  const noticeCodes = [...ai.noticeCodes];
   let applied = false;
 
   if (ai.propertyTypes !== undefined) {
@@ -66,7 +81,10 @@ export function mergeAiSearch(
       applied = true;
       if (next.areas.length === 0) {
         const names = ai.excludedAreas.map((area) => getAreaName(area));
-        notices.push(
+        addNotice(
+          notices,
+          noticeCodes,
+          "excluded_all_areas",
           `Исключить ${names.join(", ")} из общего списка нельзя — будут показаны все районы.`,
         );
       }
@@ -87,7 +105,10 @@ export function mergeAiSearch(
     next.priceMin > next.priceMax
   ) {
     next.priceMin = undefined;
-    notices.push(
+    addNotice(
+      notices,
+      noticeCodes,
+      "price_min_gt_max",
       "Минимальная цена выше максимальной — оставлен только максимум.",
     );
   }
@@ -108,13 +129,44 @@ export function mergeAiSearch(
 
   next.page = 1;
 
-  const changed =
-    JSON.stringify(base) !== JSON.stringify(normalizeCatalogFilters(next));
+  const finalFilters = normalizeCatalogFilters(next);
+  const appliedFields: AiAppliedField[] = [];
+  if (JSON.stringify(base.areas) !== JSON.stringify(finalFilters.areas)) {
+    appliedFields.push("subdistrict_ids");
+  }
+  if (
+    JSON.stringify(base.propertyTypes) !==
+    JSON.stringify(finalFilters.propertyTypes)
+  ) {
+    appliedFields.push("property_types");
+  }
+  if (JSON.stringify(base.bedrooms) !== JSON.stringify(finalFilters.bedrooms)) {
+    appliedFields.push("bedroom_counts");
+  }
+  if (base.priceMin !== finalFilters.priceMin) {
+    appliedFields.push("price_min");
+  }
+  if (base.priceMax !== finalFilters.priceMax) {
+    appliedFields.push("price_max");
+  }
+  if (base.checkIn !== finalFilters.checkIn) {
+    appliedFields.push("check_in");
+  }
+  if (base.checkOut !== finalFilters.checkOut) {
+    appliedFields.push("check_out");
+  }
+  if (base.fallback !== finalFilters.fallback) {
+    appliedFields.push("fallback");
+  }
+
+  const changed = JSON.stringify(base) !== JSON.stringify(finalFilters);
 
   return {
-    filters: normalizeCatalogFilters(next),
+    filters: finalFilters,
     changed,
     applied,
+    appliedFields,
     notices: [...new Set(notices)],
+    noticeCodes: [...new Set(noticeCodes)],
   };
 }

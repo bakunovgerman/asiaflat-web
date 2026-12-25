@@ -34,8 +34,15 @@ import {
 } from "@/components/catalog/filters-panel";
 import { clearCatalogRestore } from "@/components/catalog/scroll-memory";
 import { shouldTrackOnce } from "@/lib/analytics/dedupe";
-import { track } from "@/lib/analytics/client";
+import { track, trackUiClick } from "@/lib/analytics/client";
 import type { FiltersView } from "@/lib/catalog/types";
+import {
+  AI_APPLIED_FIELDS,
+  AI_ERROR_CODES,
+  AI_NOTICE_CODES,
+  type AiErrorCode,
+  type AiRecognizedEvent,
+} from "@/lib/validation/events";
 import { formatDateRange } from "@/lib/dates";
 import { formatNumber } from "@/lib/format";
 import {
@@ -71,8 +78,65 @@ interface AiSearchResponse {
   outcome?: AiOutcome;
   filters?: unknown;
   notices?: string[];
+  ai_notice_codes?: unknown;
+  ai_applied?: unknown;
+  ai_recognized?: unknown;
   unsupported_conditions?: string[];
   error?: { code?: string; message?: string };
+}
+
+function pickList<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+): T[] {
+  if (!Array.isArray(value)) return [];
+  const allowedSet = new Set<string>(allowed);
+  const result: T[] = [];
+  for (const item of value) {
+    if (
+      typeof item === "string" &&
+      allowedSet.has(item) &&
+      !result.includes(item as T)
+    ) {
+      result.push(item as T);
+    }
+  }
+  return result;
+}
+
+function mapAiErrorCode(code: string | undefined): AiErrorCode {
+  if (
+    typeof code === "string" &&
+    (AI_ERROR_CODES as readonly string[]).includes(code)
+  ) {
+    return code as AiErrorCode;
+  }
+  return "ai_unavailable";
+}
+
+function catalogStateForEvent(filters: CatalogFilters): {
+  check_in?: string;
+  check_out?: string;
+  fallback?: "patong";
+  page: number;
+  page_size: number;
+} {
+  const state: {
+    check_in?: string;
+    check_out?: string;
+    fallback?: "patong";
+    page: number;
+    page_size: number;
+  } = {
+    page: filters.page,
+    page_size: filters.pageSize,
+  };
+  if (filters.checkIn && filters.checkOut) {
+    state.check_in = filters.checkIn;
+    state.check_out = filters.checkOut;
+  }
+  if (filters.fallback) state.fallback = filters.fallback;
+  return state;
 }
 
 interface CatalogShellProps {
@@ -118,6 +182,8 @@ export function CatalogShell({
     checkIn: filters.checkIn,
     checkOut: filters.checkOut,
     fallback: filters.fallback,
+    page: filters.page,
+    pageSize: filters.pageSize,
     count: resultCount,
     mode: searchMode,
   });
@@ -131,6 +197,7 @@ export function CatalogShell({
       search_mode: searchMode,
       result_count: resultCount,
       filters: toSearchFiltersPayload(filters),
+      ...catalogStateForEvent(filters),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchSignature]);
@@ -166,6 +233,7 @@ export function CatalogShell({
     }
     setAiLoading(true);
     setFeedback(null);
+    let aiErrorCode: AiErrorCode = "network";
     try {
       const response = await fetch("/api/ai/search", {
         method: "POST",
@@ -173,6 +241,7 @@ export function CatalogShell({
         credentials: "same-origin",
         body: JSON.stringify({ phrase: trimmed, currentFilters: filters }),
       });
+      aiErrorCode = "ai_unavailable";
       let payload: AiSearchResponse | null = null;
       try {
         payload = (await response.json()) as AiSearchResponse;
@@ -180,6 +249,7 @@ export function CatalogShell({
         payload = null;
       }
       if (!response.ok || !payload?.ok) {
+        aiErrorCode = mapAiErrorCode(payload?.error?.code);
         throw new Error(
           payload?.error?.message ||
             "Не удалось разобрать запрос. Текущая выдача сохранена — попробуйте ещё раз или используйте фильтры.",
@@ -204,10 +274,25 @@ export function CatalogShell({
             (item): item is string => typeof item === "string",
           )
         : [];
+      const noticeCodes = pickList(payload.ai_notice_codes, AI_NOTICE_CODES);
+      const appliedFields = pickList(payload.ai_applied, AI_APPLIED_FIELDS);
+      const recognized =
+        payload.ai_recognized &&
+        typeof payload.ai_recognized === "object" &&
+        !Array.isArray(payload.ai_recognized)
+          ? (payload.ai_recognized as AiRecognizedEvent)
+          : undefined;
       track({
         event_type: "ai_search",
         ai_outcome: outcome,
         filters: toSearchFiltersPayload(merged),
+        ...catalogStateForEvent(merged),
+        ...(recognized ? { ai_recognized: recognized } : {}),
+        ...(appliedFields.length > 0 ? { ai_applied: appliedFields } : {}),
+        ...(unsupported.length > 0
+          ? { ai_unsupported_conditions: unsupported }
+          : {}),
+        ...(noticeCodes.length > 0 ? { ai_notice_codes: noticeCodes } : {}),
       });
       setFeedback({ outcome, notices, unsupported });
       if (outcome !== "failed") {
@@ -232,6 +317,8 @@ export function CatalogShell({
         event_type: "ai_search",
         ai_outcome: "failed",
         filters: toSearchFiltersPayload(filters),
+        ...catalogStateForEvent(filters),
+        ai_error_code: aiErrorCode,
       });
     } finally {
       setAiLoading(false);
@@ -401,7 +488,10 @@ export function CatalogShell({
             type="button"
             variant="outline"
             className="min-h-11 gap-1 rounded-xl px-2.5 text-[0.8125rem] sm:gap-1.5 sm:px-3.5 sm:text-sm md:min-h-10"
-            onClick={() => setSheet("area")}
+            onClick={() => {
+              trackUiClick("filter_open", "filter=area");
+              setSheet("area");
+            }}
           >
             Район
             {filters.areas.length > 0 ? (
@@ -419,7 +509,10 @@ export function CatalogShell({
             type="button"
             variant="outline"
             className="min-h-11 gap-1 rounded-xl px-2.5 text-[0.8125rem] sm:gap-1.5 sm:px-3.5 sm:text-sm md:min-h-10"
-            onClick={() => setSheet("budget")}
+            onClick={() => {
+              trackUiClick("filter_open", "filter=budget");
+              setSheet("budget");
+            }}
           >
             Бюджет
             {filters.priceMin !== undefined ||
@@ -438,7 +531,10 @@ export function CatalogShell({
             type="button"
             variant="outline"
             className="min-h-11 gap-1 rounded-xl px-2.5 text-[0.8125rem] sm:gap-1.5 sm:px-3.5 sm:text-sm md:min-h-10"
-            onClick={() => setSheet("all")}
+            onClick={() => {
+              trackUiClick("filter_open", "filter=all");
+              setSheet("all");
+            }}
           >
             <SlidersHorizontal
               className="size-3.5 text-muted-foreground sm:size-4"
@@ -466,7 +562,10 @@ export function CatalogShell({
                   key={chip.key}
                   type="button"
                   className={CHIP_CLASS}
-                  onClick={chip.onRemove}
+                  onClick={() => {
+                    trackUiClick("chip_remove", `chip=${chip.key}`);
+                    chip.onRemove();
+                  }}
                   aria-label={`Убрать фильтр: ${chip.label}`}
                 >
                   <span>{chip.label}</span>
@@ -489,7 +588,8 @@ export function CatalogShell({
                   type="button"
                   variant="ghost"
                   className="min-h-11 rounded-full px-3.5 md:min-h-8"
-                  onClick={() =>
+                  onClick={() => {
+                    trackUiClick("filter_reset");
                     applyFilters(
                       {
                         ...createEmptyFilters(),
@@ -497,8 +597,8 @@ export function CatalogShell({
                         pageSize: filters.pageSize,
                       },
                       "manual",
-                    )
-                  }
+                    );
+                  }}
                 >
                   Сбросить всё
                 </Button>
@@ -539,17 +639,14 @@ export function CatalogShell({
             <select
               id="catalog-sort"
               value={filters.sort}
-              onChange={(event) =>
-                applyFilters(
-                  withFilterChange(filters, {
-                    sort:
-                      event.target.value === "price_desc"
-                        ? "price_desc"
-                        : "price_asc",
-                  }),
-                  "manual",
-                )
-              }
+              onChange={(event) => {
+                const sort =
+                  event.target.value === "price_desc"
+                    ? "price_desc"
+                    : "price_asc";
+                trackUiClick("sort_change", `sort=${sort}`);
+                applyFilters(withFilterChange(filters, { sort }), "manual");
+              }}
               className="min-h-11 w-full appearance-none rounded-xl border border-input bg-card py-2 pr-9 pl-3.5 text-sm font-medium text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15 sm:min-h-10"
             >
               <option value="price_asc">Сначала дешевле</option>
@@ -598,6 +695,9 @@ export function CatalogShell({
                 filters={filters}
                 filtersView={filtersView}
                 onApply={(next) => {
+                  if (sheet) {
+                    trackUiClick("filter_apply", `filter=${sheet}`);
+                  }
                   applyFilters(next, "manual");
                   setSheet(null);
                 }}

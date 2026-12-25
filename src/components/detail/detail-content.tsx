@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, MapPin, PawPrint } from "lucide-react";
 
 import { ListingViewTracker } from "@/components/analytics/listing-view-tracker";
+import { TrackedLink } from "@/components/analytics/tracked-link";
 import { PhotoCarousel } from "@/components/catalog/photo-carousel";
 import { LeadForm } from "@/components/detail/lead-form";
 import { Badge } from "@/components/ui/badge";
@@ -224,12 +225,14 @@ export async function DetailContent({
       <ListingViewTracker unitId={listing.unitId} />
 
       <div>
-        <Link
+        <TrackedLink
           href={backHref}
+          element="listing_back"
+          unitId={listing.unitId}
           className="-ml-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-muted-foreground transition hover:text-foreground md:min-h-9"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />К каталогу
-        </Link>
+        </TrackedLink>
       </div>
 
       <header className="space-y-2.5">
@@ -278,6 +281,7 @@ export async function DetailContent({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="order-1 min-w-0 lg:col-start-1 lg:row-start-1">
           <PhotoCarousel
+            unitId={listing.unitId}
             photos={listing.photos}
             alt={listing.title}
             sizes="(max-width: 1023px) 100vw, 60vw"

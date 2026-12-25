@@ -1,6 +1,6 @@
 import type { AiSearchOutcome } from "@/lib/ai/schema";
 import type { SearchFiltersPayload } from "@/lib/search-params";
-import type { EventInner } from "@/lib/validation/events";
+import type { EventInner, UIElement } from "@/lib/validation/events";
 
 export type TrackableEvent = Omit<EventInner, "event_id" | "page_path"> & {
   page_path?: string;
@@ -35,6 +35,26 @@ export function buildEventRequest(
   if (input.search_mode !== undefined) event.search_mode = input.search_mode;
   if (input.ai_outcome !== undefined) event.ai_outcome = input.ai_outcome;
   if (input.filters !== undefined) event.filters = input.filters;
+  if (input.check_in !== undefined) event.check_in = input.check_in;
+  if (input.check_out !== undefined) event.check_out = input.check_out;
+  if (input.fallback !== undefined) event.fallback = input.fallback;
+  if (input.page !== undefined) event.page = input.page;
+  if (input.page_size !== undefined) event.page_size = input.page_size;
+  if (input.ai_recognized !== undefined) {
+    event.ai_recognized = input.ai_recognized;
+  }
+  if (input.ai_applied !== undefined) event.ai_applied = input.ai_applied;
+  if (input.ai_unsupported_conditions !== undefined) {
+    event.ai_unsupported_conditions = input.ai_unsupported_conditions;
+  }
+  if (input.ai_notice_codes !== undefined) {
+    event.ai_notice_codes = input.ai_notice_codes;
+  }
+  if (input.ai_error_code !== undefined) {
+    event.ai_error_code = input.ai_error_code;
+  }
+  if (input.ui_element !== undefined) event.ui_element = input.ui_element;
+  if (input.ui_detail !== undefined) event.ui_detail = input.ui_detail;
   return { event };
 }
 
@@ -66,6 +86,20 @@ export async function trackEvent(input: TrackableEvent): Promise<void> {
 
 export function track(input: TrackableEvent): void {
   void trackEvent(input).catch(() => undefined);
+}
+
+export function trackUiClick(
+  element: UIElement,
+  detail?: string,
+  unitId?: number,
+): void {
+  const trimmed = detail?.trim().slice(0, 64);
+  track({
+    event_type: "ui_click",
+    ui_element: element,
+    ...(trimmed ? { ui_detail: trimmed } : {}),
+    ...(unitId !== undefined ? { unit_id: unitId } : {}),
+  });
 }
 
 export function filtersForEvent(

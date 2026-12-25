@@ -18,6 +18,9 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-foreground underline decoration-primary decoration-2 underline-offset-4 hover:decoration-foreground",
+        telegram:
+          "bg-[#0088CC] text-white shadow-xs hover:bg-[#0077B5] focus-visible:border-[#0088CC] focus-visible:ring-[#0088CC]/40 active:bg-[#0077B5]",
+        max: "bg-[linear-gradient(135deg,#471AFF_0%,#9500FF_100%)] text-white shadow-xs hover:brightness-110 focus-visible:border-[#6E1AFF] focus-visible:ring-[#6E1AFF]/40 active:brightness-95",
       },
       size: {
         default:

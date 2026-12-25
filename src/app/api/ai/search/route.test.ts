@@ -75,7 +75,10 @@ describe("POST /api/ai/search", () => {
       outcome: string;
       filters: Record<string, unknown>;
       notices: string[];
+      ai_notice_codes?: string[];
       unsupported_conditions: string[];
+      ai_recognized?: Record<string, unknown>;
+      ai_applied?: string[];
     };
     expect(json.ok).toBe(true);
     expect(json.outcome).toBe("applied");
@@ -89,6 +92,24 @@ describe("POST /api/ai/search", () => {
     expect(json.filters.sort).toBe("price_asc");
     expect(json.filters.page).toBe(1);
     expect(json.unsupported_conditions).toEqual([]);
+    expect(json.ai_notice_codes).toEqual([]);
+    expect(json.ai_applied).toEqual([
+      "subdistrict_ids",
+      "property_types",
+      "price_max",
+      "check_in",
+      "check_out",
+      "fallback",
+    ]);
+    expect(json.ai_recognized).toMatchObject({
+      property_types: ["apartment", "condo"],
+      areas_primary: ["surin", "bangtao", "kata", "karon"],
+      areas_fallback: ["patong"],
+      price_max: 200000,
+      currency: "RUB",
+      check_in: "2027-01-05",
+      check_out: "2027-02-04",
+    });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -141,10 +162,12 @@ describe("POST /api/ai/search", () => {
     const json = (await response.json()) as {
       outcome: string;
       filters: { areas: string[]; priceMax: number };
+      ai_applied?: string[];
     };
     expect(json.outcome).toBe("applied");
     expect(json.filters.areas).toEqual(["kata"]);
     expect(json.filters.priceMax).toBe(80000);
+    expect(json.ai_applied).toEqual(["price_max"]);
   });
 
   it("возвращает partial с unsupported_conditions и не применяет гостей/животных", async () => {
@@ -236,6 +259,8 @@ describe("POST /api/ai/search", () => {
       outcome: string;
       filters: { priceMax?: number };
       notices: string[];
+      ai_notice_codes?: string[];
+      ai_recognized?: { currency?: string; price_max?: number };
       unsupported_conditions: string[];
     };
     expect(currencyJson.outcome).toBe("partial");
@@ -243,7 +268,30 @@ describe("POST /api/ai/search", () => {
     expect(currencyJson.notices).toContain(
       "Бюджет указан не в рублях — цена не применена.",
     );
+    expect(currencyJson.ai_notice_codes).toEqual(["budget_non_rub"]);
+    expect(currencyJson.ai_recognized?.currency).toBe("USD");
+    expect(currencyJson.ai_recognized?.price_max).toBeUndefined();
     expect(currencyJson.unsupported_conditions).toEqual([]);
+  });
+
+  it("возвращает failed/no_conditions, когда модель ничего не распознала", async () => {
+    fetchMock.mockResolvedValueOnce(deepSeekOk({}));
+    const response = await POST(
+      makeRequest({ phrase: "что-нибудь уютное", currentFilters }),
+    );
+    expect(response.status).toBe(200);
+    const json = (await response.json()) as {
+      outcome: string;
+      filters: { areas: string[] };
+      ai_notice_codes?: string[];
+      ai_applied?: string[];
+      ai_recognized?: unknown;
+    };
+    expect(json.outcome).toBe("failed");
+    expect(json.filters.areas).toEqual(["kata"]);
+    expect(json.ai_notice_codes).toEqual(["no_conditions"]);
+    expect(json.ai_applied).toEqual([]);
+    expect(json.ai_recognized).toBeUndefined();
   });
 
   it("ошибка DeepSeek/таймаут/невалидный JSON → понятный статус без деталей", async () => {

@@ -5,6 +5,7 @@ import { useQueryStates } from "nuqs";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { trackUiClick } from "@/lib/analytics/client";
 import { catalogParsers } from "@/lib/search-params-client";
 import {
   filtersToUrlState,
@@ -33,6 +34,7 @@ export function Pagination({ filters, total }: PaginationProps) {
 
   const goTo = (nextPage: number) => {
     const next = normalizeCatalogFilters({ ...filters, page: nextPage });
+    trackUiClick("pagination", `page=${next.page}`);
     setPending(true);
     void setQueryStates(filtersToUrlState(next), { scroll: false }).finally(
       () => {

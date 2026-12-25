@@ -21,6 +21,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/media/{unit_id}/{idx}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Публичная отдача фотографии объявления
+         * @description Находит фото по unit_id и idx (photos.idx, не позиция в массиве) и отдаёт файл из FAZWAZ_IMAGES_ROOT + rel_path. Путь проверяется на выход за каталог, включая symlink. Поддерживает HEAD и If-None-Match с 304. Для ошибок Cache-Control no-store; для файла — public, max-age=86400, stale-while-revalidate=604800.
+         */
+        get: operations["getMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        /** Заголовки фотографии без тела ответа */
+        head: operations["headMedia"];
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/listings": {
         parameters: {
             query?: never;
@@ -135,6 +156,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/web/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Сохранить заявку с сайта без Telegram-клиента
+         * @description Создаёт заявку с source_channel='web', snapshot объявления из каталога и задания request_notifications для manager_ids в одной транзакции. Повтор тех же данных с тем же submission_key возвращает прежнюю квитанцию с кодом 200; изменённые данные с тем же ключом дают 409. Дата заезда проверяется по календарю Пхукета только при первой записи. Пустые или отсутствующие filters сохраняются как {}. Опциональный telegram_contact после trim сохраняется для веб-заявки (пустая строка = отсутствие поля); для Telegram-заявок поле не используется. При настроенном SMTP (FAZWAZ_SMTP_ADDR и FAZWAZ_SMTP_FROM) новая веб-заявка в той же транзакции ставит письмо в request_emails; повтор не создаёт новое письмо, а изменённый telegram_contact с тем же submission_key даёт 409. Ошибки SMTP не влияют на ответ API: письмо доставляется фоновым воркером с повторами.
+         */
+        post: operations["saveWebRentalRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/web/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Сохранить анонимное событие веб-аналитики
+         * @description Создаёт веб-сессию при первом событии с атрибуцией первого визита; следующие события обновляют last_seen_at_ns и не перезаписывают landing_path/referrer/utm/yclid. Повтор (session_id, event_id) возвращает исходное событие с кодом 200. Сырые поисковые фразы, имена, телефоны, точные адреса и другие ПДн не принимаются. Для ai_search при этом принимаются нормализованный разбор запроса (ai_recognized), список применённых измерений (ai_applied), нераспознанные условия (ai_unsupported_conditions), коды уведомлений (ai_notice_codes) и код ошибки (ai_error_code).
+         */
+        post: operations["recordWebEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/next": {
         parameters: {
             query?: never;
@@ -164,7 +225,7 @@ export interface paths {
                             /** Format: int64 */
                             recipient_id: number;
                             attempts: number;
-                            request: components["schemas"]["RentalRequest"];
+                            request: components["schemas"]["NotificationRequest"];
                             receipt: components["schemas"]["RequestReceipt"];
                         };
                     };
@@ -303,6 +364,160 @@ export interface components {
             check_out?: string;
             rental_term?: string;
         } & (unknown | unknown | unknown);
+        WebRentalRequest: {
+            /** @description После trim от 1 до 256 рун */
+            name: string;
+            phone: string;
+            /** Format: int64 */
+            unit_id: number;
+            submission_key: string;
+            manager_ids: number[];
+            /** Format: date */
+            check_in?: string;
+            /**
+             * Format: date
+             * @description Только вместе с check_in; позже check_in
+             */
+            check_out?: string;
+            /** @description Необязательный Telegram-контакт для веб-заявки: @username (5–32 символа) или ссылка t.me/… / telegram.me/…. После trim пустая строка трактуется как отсутствие поля; невалидный формат или длина больше 256 рун дают 400 invalid_body. */
+            telegram_contact?: string;
+            filters?: components["schemas"]["SearchFilters"];
+        };
+        /** @description Нормализованный разбор ИИ-запроса до merge с фильтрами. Никаких сырых поисковых фраз и ПДн. Все массивы содержат уникальные значения; check_in/check_out задаются только парой. */
+        AIRecognized: {
+            property_types?: components["schemas"]["PropertyType"][];
+            bedrooms?: number[];
+            areas_primary?: string[];
+            /** @description Допускается только slug patong. */
+            areas_fallback?: "patong"[];
+            excluded_areas?: string[];
+            /** Format: int64 */
+            price_min?: number;
+            /** Format: int64 */
+            price_max?: number;
+            currency?: string;
+            /** Format: date */
+            check_in?: string;
+            /**
+             * Format: date
+             * @description Только вместе с check_in; позже check_in
+             */
+            check_out?: string;
+        };
+        AIApplied: ("subdistrict_ids" | "property_types" | "bedroom_counts" | "price_min" | "price_max" | "check_in" | "check_out" | "fallback")[];
+        AINoticeCodes: ("budget_non_rub" | "price_min_gt_max" | "dates_unrecognized" | "dates_only_check_in" | "dates_only_check_out" | "dates_past" | "dates_order" | "excluded_all_areas" | "no_conditions")[];
+        /** @enum {string} */
+        AIErrorCode: "invalid_request" | "rate_limited" | "ai_invalid_response" | "ai_unavailable" | "forbidden" | "network";
+        /** @enum {string} */
+        UIElement: "listing_card" | "listing_back" | "messenger_telegram" | "messenger_max" | "filter_open" | "filter_apply" | "filter_reset" | "chip_remove" | "sort_change" | "pagination" | "carousel_next" | "carousel_prev" | "header_logo" | "header_catalog";
+        /** @description Заявка в очереди уведомлений; для Telegram сохраняются прежние поля и добавляется source_channel=telegram */
+        NotificationRequest: {
+            /** @enum {string} */
+            source_channel: "telegram" | "web";
+            submission_key: string;
+            /** Format: int64 */
+            unit_id?: number;
+            /** Format: int64 */
+            telegram_user_id?: number;
+            username?: string;
+            first_name?: string;
+            last_name?: string;
+            name?: string;
+            phone?: string;
+            filters: components["schemas"]["SearchFilters"];
+            /** Format: date */
+            check_in?: string;
+            /** Format: date */
+            check_out?: string;
+            rental_term?: string;
+            /** @description Необязательный Telegram-контакт веб-заявки (только для source_channel=web, при наличии непустого значения); для Telegram-заявок отсутствует. */
+            telegram_contact?: string;
+        } & ({
+            /** @constant */
+            source_channel?: "telegram";
+        } | {
+            /** @constant */
+            source_channel?: "web";
+        });
+        WebSession: {
+            /** @description Обязателен при создании новой сессии; при повторе не перезаписывает first-touch */
+            landing_path?: string;
+            referrer?: string;
+            utm_source?: string;
+            utm_medium?: string;
+            utm_campaign?: string;
+            utm_term?: string;
+            utm_content?: string;
+            yclid?: string;
+        };
+        /** @description page_path общий опциональный ≤512. Для search обязателен search_mode (manual|ai|deeplink), опциональны filters, result_count, check_in, check_out, fallback, page, page_size; ai_* и ui_* поля запрещены. Для ai_search обязателен ai_outcome (applied|partial|failed), опциональны filters, check_in, check_out, fallback, page, page_size, ai_recognized, ai_applied, ai_unsupported_conditions, ai_notice_codes и ai_error_code (только при failed; при failed ai_applied отсутствует или пуст); ui_* поля запрещены. Для ui_click обязателен ui_element, опциональны ui_detail и unit_id > 0; request_id, result_count, search_mode, ai_outcome, filters, check_in, check_out, fallback, page, page_size и ai_* поля запрещены. Для listing_open и contact_manager обязателен unit_id > 0; для request_submitted обязателен request_id > 0 и опционален unit_id > 0. Для listing_open, contact_manager и request_submitted новые поля этой схемы запрещены. check_in/check_out задаются только парой (YYYY-MM-DD, check_out > check_in). Лишние и неизвестные поля отклоняются с 400. */
+        WebAnalyticsEvent: {
+            event_id: string;
+            /** @enum {string} */
+            event_type: "search" | "ai_search" | "listing_open" | "contact_manager" | "request_submitted" | "ui_click";
+            page_path?: string;
+            /** Format: int64 */
+            unit_id?: number;
+            /** Format: int64 */
+            request_id?: number;
+            result_count?: number;
+            /** @enum {string} */
+            search_mode?: "manual" | "ai" | "deeplink";
+            /** @enum {string} */
+            ai_outcome?: "applied" | "partial" | "failed";
+            filters?: components["schemas"]["SearchFilters"];
+            /**
+             * Format: date
+             * @description Только для search и ai_search; вместе с check_out
+             */
+            check_in?: string;
+            /**
+             * Format: date
+             * @description Только для search и ai_search; вместе с check_in
+             */
+            check_out?: string;
+            /**
+             * @description Только для search и ai_search
+             * @enum {string}
+             */
+            fallback?: "patong";
+            /** @description Только для search и ai_search */
+            page?: number;
+            /** @description Только для search и ai_search */
+            page_size?: number;
+            /** @description Только для ai_search. Нормализованный разбор модели до merge с filters; null запрещён, пустой объект {} допустим. Неизвестные поля запрещены. Сырая фраза не принимается. */
+            ai_recognized?: components["schemas"]["AIRecognized"];
+            /** @description Только для ai_search; измерения, реально изменённые ИИ в итоговых filters. */
+            ai_applied?: components["schemas"]["AIApplied"];
+            /** @description Только для ai_search. Условия, которые не удалось применить: после trim непустые, валидный UTF-8, ≤200 рун, без управляющих символов, дубликаты после trim запрещены. */
+            ai_unsupported_conditions?: string[];
+            /** @description Только для ai_search. */
+            ai_notice_codes?: components["schemas"]["AINoticeCodes"];
+            /** @description Только для ai_search и только при ai_outcome=failed. */
+            ai_error_code?: components["schemas"]["AIErrorCode"];
+            /** @description Только для ui_click; обязательное поле. */
+            ui_element?: components["schemas"]["UIElement"];
+            /** @description Только для ui_click; опциональная деталь, например sort=price_desc, page=2, chip=area:kata. */
+            ui_detail?: string;
+        };
+        WebEventRequest: {
+            session_key: string;
+            session: components["schemas"]["WebSession"];
+            event: components["schemas"]["WebAnalyticsEvent"];
+        };
+        WebEventResult: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            session_id: number;
+            /** @enum {string} */
+            event_type: "search" | "ai_search" | "listing_open" | "contact_manager" | "request_submitted" | "ui_click";
+            /**
+             * Format: date-time
+             * @description Серверное время UTC
+             */
+            occurred_at: string;
+        };
         Card: {
             /** Format: int64 */
             unit_id: number;
@@ -424,7 +639,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Объявление или клиент не найден */
+        /** @description Объявление, клиент или медиафайл не найден */
         NotFound: {
             headers: {
                 [name: string]: unknown;
@@ -493,6 +708,125 @@ export interface operations {
                     };
                 };
             };
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: number;
+                idx: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Файл фотографии */
+            200: {
+                headers: {
+                    "Content-Type"?: string;
+                    "Content-Length"?: number;
+                    ETag?: string;
+                    "Cache-Control"?: string;
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                    "image/*": string;
+                };
+            };
+            /** @description Файл не изменился по If-None-Match */
+            304: {
+                headers: {
+                    ETag?: string;
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Некорректные unit_id, idx или query-параметры (invalid_media_id / invalid_parameters) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Запись или файл отсутствуют (media_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Метод не поддерживается */
+            405: {
+                headers: {
+                    /** @example GET, HEAD */
+                    Allow?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    headMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unit_id: number;
+                idx: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Заголовки файла (Content-Type, Content-Length, ETag, Cache-Control, X-Content-Type-Options) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Файл не изменился по If-None-Match */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            /** @description Запись или файл отсутствуют (media_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Метод не поддерживается */
+            405: {
+                headers: {
+                    Allow?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };
     };
@@ -758,6 +1092,83 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    saveWebRentalRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebRentalRequest"];
+            };
+        };
+        responses: {
+            /** @description Номер заявки и сохранённый snapshot объекта */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestReceipt"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            /** @description submission_key уже использован с другими данными */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    recordWebEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebEventRequest"];
+            };
+        };
+        responses: {
+            /** @description Повтор event_id в сессии возвращает исходное событие */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        event: components["schemas"]["WebEventResult"];
+                    };
+                };
+            };
+            /** @description Новое событие */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        event: components["schemas"]["WebEventResult"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };

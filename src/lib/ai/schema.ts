@@ -8,6 +8,7 @@ import {
   type AreaSlug,
   type PropertyType,
 } from "@/lib/locations";
+import type { AiNoticeCode } from "@/lib/validation/events";
 
 /**
  * JSON Schema для response_format DeepSeek. Поля опциональны: отсутствие поля —
@@ -115,12 +116,93 @@ export interface NormalizedAiSearch {
   excludedAreas?: AreaSlug[] | null;
   priceMin?: number | null;
   priceMax?: number | null;
+  currency?: string | null;
   checkIn?: string | null;
   checkOut?: string | null;
   unsupportedConditions: string[];
   notices: string[];
+  noticeCodes: AiNoticeCode[];
   /** Было ли хоть одно распознанное поле (включая unsupported_conditions). */
   touched: boolean;
+}
+
+/** Нормализованный разбор для аналитики (контракт ai_recognized). */
+export interface AiRecognizedPayload {
+  property_types?: PropertyType[];
+  bedrooms?: number[];
+  areas_primary?: AreaSlug[];
+  areas_fallback?: "patong"[];
+  excluded_areas?: AreaSlug[];
+  price_min?: number;
+  price_max?: number;
+  currency?: string;
+  check_in?: string;
+  check_out?: string;
+}
+
+const EVENT_CURRENCY_RE = /^[A-Z]{3,8}$/;
+
+export function buildAiRecognized(
+  normalized: NormalizedAiSearch,
+): AiRecognizedPayload | undefined {
+  const result: AiRecognizedPayload = {};
+  if (
+    Array.isArray(normalized.propertyTypes) &&
+    normalized.propertyTypes.length > 0
+  ) {
+    result.property_types = [...normalized.propertyTypes];
+  }
+  if (Array.isArray(normalized.bedrooms) && normalized.bedrooms.length > 0) {
+    result.bedrooms = [...normalized.bedrooms];
+  }
+  if (
+    Array.isArray(normalized.areasPrimary) &&
+    normalized.areasPrimary.length > 0
+  ) {
+    result.areas_primary = [...normalized.areasPrimary];
+  }
+  if (
+    Array.isArray(normalized.areasFallback) &&
+    normalized.areasFallback.includes("patong")
+  ) {
+    result.areas_fallback = ["patong"];
+  }
+  if (
+    Array.isArray(normalized.excludedAreas) &&
+    normalized.excludedAreas.length > 0
+  ) {
+    result.excluded_areas = [...normalized.excludedAreas];
+  }
+  if (typeof normalized.priceMin === "number") {
+    result.price_min = normalized.priceMin;
+  }
+  if (typeof normalized.priceMax === "number") {
+    result.price_max = normalized.priceMax;
+  }
+  if (
+    typeof normalized.currency === "string" &&
+    EVENT_CURRENCY_RE.test(normalized.currency)
+  ) {
+    result.currency = normalized.currency;
+  }
+  if (
+    typeof normalized.checkIn === "string" &&
+    typeof normalized.checkOut === "string"
+  ) {
+    result.check_in = normalized.checkIn;
+    result.check_out = normalized.checkOut;
+  }
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
+function pushNotice(
+  notices: string[],
+  noticeCodes: AiNoticeCode[],
+  code: AiNoticeCode,
+  message: string,
+): void {
+  notices.push(message);
+  if (!noticeCodes.includes(code)) noticeCodes.push(code);
 }
 
 const DATE_STRING_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -204,7 +286,12 @@ function normalizeConditionStrings(value: unknown): string[] {
   const result: string[] = [];
   for (const item of value) {
     if (typeof item !== "string") continue;
-    const trimmed = item.trim().replace(/\s+/g, " ").slice(0, 200);
+    const cleaned = item
+      .replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")
+      .trim()
+      .replace(/\s+/g, " ");
+    if (!cleaned) continue;
+    const trimmed = Array.from(cleaned).slice(0, 200).join("").trim();
     if (!trimmed) continue;
     if (!result.includes(trimmed)) result.push(trimmed);
     if (result.length >= 10) break;
@@ -241,6 +328,7 @@ export function normalizeAiResponse(
   }
   const data = parsed.data as Record<string, unknown>;
   const notices: string[] = [];
+  const noticeCodes: AiNoticeCode[] = [];
 
   const propertyTypes = normalizeStringArray(
     data.property_types,
@@ -273,7 +361,12 @@ export function normalizeAiResponse(
   if (hasNonRubCurrency) {
     priceMin = undefined;
     priceMax = undefined;
-    notices.push("Бюджет указан не в рублях — цена не применена.");
+    pushNotice(
+      notices,
+      noticeCodes,
+      "budget_non_rub",
+      "Бюджет указан не в рублях — цена не применена.",
+    );
   }
   if (
     typeof priceMin === "number" &&
@@ -281,7 +374,10 @@ export function normalizeAiResponse(
     priceMin > priceMax
   ) {
     priceMin = undefined;
-    notices.push(
+    pushNotice(
+      notices,
+      noticeCodes,
+      "price_min_gt_max",
       "Минимальная цена выше максимальной — применён только максимум.",
     );
   }
@@ -305,17 +401,28 @@ export function normalizeAiResponse(
       const inStr = typeof rawIn === "string" ? rawIn.trim() : "";
       const outStr = typeof rawOut === "string" ? rawOut.trim() : "";
       if (!inStr && !outStr) {
-        notices.push("Даты из запроса не распознаны и не применены.");
+        pushNotice(
+          notices,
+          noticeCodes,
+          "dates_unrecognized",
+          "Даты из запроса не распознаны и не применены.",
+        );
         checkIn = undefined;
         checkOut = undefined;
       } else if (!outStr) {
-        notices.push(
+        pushNotice(
+          notices,
+          noticeCodes,
+          "dates_only_check_in",
           "Указан только заезд — нужны обе даты, даты не применены.",
         );
         checkIn = undefined;
         checkOut = undefined;
       } else if (!inStr) {
-        notices.push(
+        pushNotice(
+          notices,
+          noticeCodes,
+          "dates_only_check_out",
           "Указан только выезд — нужны обе даты, даты не применены.",
         );
         checkIn = undefined;
@@ -326,15 +433,30 @@ export function normalizeAiResponse(
         !isValidDateString(inStr) ||
         !isValidDateString(outStr)
       ) {
-        notices.push("Даты из запроса не распознаны и не применены.");
+        pushNotice(
+          notices,
+          noticeCodes,
+          "dates_unrecognized",
+          "Даты из запроса не распознаны и не применены.",
+        );
         checkIn = undefined;
         checkOut = undefined;
       } else if (inStr < options.today) {
-        notices.push("Даты в прошлом не применены.");
+        pushNotice(
+          notices,
+          noticeCodes,
+          "dates_past",
+          "Даты в прошлом не применены.",
+        );
         checkIn = undefined;
         checkOut = undefined;
       } else if (outStr <= inStr) {
-        notices.push("Даты не применены: выезд должен быть позже заезда.");
+        pushNotice(
+          notices,
+          noticeCodes,
+          "dates_order",
+          "Даты не применены: выезд должен быть позже заезда.",
+        );
         checkIn = undefined;
         checkOut = undefined;
       } else {
@@ -369,10 +491,12 @@ export function normalizeAiResponse(
     excludedAreas,
     priceMin,
     priceMax,
+    currency,
     checkIn,
     checkOut,
     unsupportedConditions,
     notices,
+    noticeCodes,
     touched,
   };
 }

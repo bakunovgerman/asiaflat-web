@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { Bath, BedDouble, MapPin, Ruler } from "lucide-react";
 
+import { TrackedLink } from "@/components/analytics/tracked-link";
 import { PhotoCarousel } from "@/components/catalog/photo-carousel";
 import { Badge } from "@/components/ui/badge";
 import type { ListingCard } from "@/lib/catalog/types";
@@ -15,13 +15,16 @@ interface ListingCardViewProps {
 export function ListingCardView({ listing, href }: ListingCardViewProps) {
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-foreground/15 hover:shadow-md">
-      <Link
+      <TrackedLink
         href={href}
+        element="listing_card"
+        unitId={listing.unitId}
         className="flex h-full flex-col focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         aria-label={`${listing.title}, ${formatMonthlyPrice(listing.price)}`}
       >
         <div className="relative">
           <PhotoCarousel
+            unitId={listing.unitId}
             photos={listing.photos}
             alt={listing.title}
             sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, (max-width: 1279px) 33vw, 25vw"
@@ -63,7 +66,7 @@ export function ListingCardView({ listing, href }: ListingCardViewProps) {
             </li>
           </ul>
         </div>
-      </Link>
+      </TrackedLink>
     </article>
   );
 }

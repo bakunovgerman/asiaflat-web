@@ -41,6 +41,10 @@ export const SEARCH_BUTTON_LABEL = "Найти жильё";
 export const DATES_HINT = "срок и доступность уточнит менеджер";
 export const FALLBACK_CHIP_LABEL = "Запасной вариант: Патонг";
 export const LEAD_CTA_LABEL = "Уточнить доступность";
+export const LEAD_TELEGRAM_LABEL = "Оставить заявку в Telegram";
+export const LEAD_MAX_LABEL = "Оставить заявку в Max";
+export const LEAD_MESSENGERS_OR_LABEL = "или";
+export const MANAGER_TELEGRAM_URL = "https://t.me/nztztn";
 
 export const EMPTY_CATALOG_TITLE = "Ничего не найдено";
 export const EMPTY_CATALOG_TEXT =

@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "cn";
 
 import type { ListingPhoto } from "@/lib/catalog/types";
+import { trackUiClick } from "@/lib/analytics/client";
 
 interface PhotoCarouselProps {
   photos: ListingPhoto[];
@@ -17,6 +18,7 @@ interface PhotoCarouselProps {
   showArrows?: boolean;
   showThumbnails?: boolean;
   priority?: boolean;
+  unitId?: number;
 }
 
 export function PhotoCarousel({
@@ -29,6 +31,7 @@ export function PhotoCarousel({
   showArrows = true,
   showThumbnails = false,
   priority = false,
+  unitId,
 }: PhotoCarouselProps) {
   const [activeState, setActiveState] = useState(0);
   const active = Math.min(activeState, Math.max(0, photos.length - 1));
@@ -104,7 +107,11 @@ export function PhotoCarousel({
             <button
               type="button"
               aria-label="Предыдущее фото"
-              onClick={() => goTo(active - 1)}
+              onClick={() => {
+                const next = active - 1;
+                trackUiClick("carousel_prev", `photo=${next}`, unitId);
+                goTo(next);
+              }}
               disabled={active === 0}
               className="absolute top-1/2 left-3 z-10 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-card/95 text-foreground shadow-md transition hover:bg-card disabled:pointer-events-none disabled:opacity-0"
             >
@@ -113,7 +120,11 @@ export function PhotoCarousel({
             <button
               type="button"
               aria-label="Следующее фото"
-              onClick={() => goTo(active + 1)}
+              onClick={() => {
+                const next = active + 1;
+                trackUiClick("carousel_next", `photo=${next}`, unitId);
+                goTo(next);
+              }}
               disabled={active >= photos.length - 1}
               className="absolute top-1/2 right-3 z-10 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-card/95 text-foreground shadow-md transition hover:bg-card disabled:pointer-events-none disabled:opacity-0"
             >
